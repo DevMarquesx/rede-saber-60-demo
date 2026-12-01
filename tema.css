@@ -26,6 +26,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 #mensagem{margin-top:1rem}
 #mensagem:empty{display:none}
 #mensagem[data-erro="true"]{color:#932d24;font-weight:650}
+#confirmacao-escola-erro:empty{display:none}
+#confirmacao-escola-erro{color:#932d24;font-weight:650}
 dl{margin:.55rem 0 0;display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.35rem .7rem;overflow-wrap:anywhere}
 dt{color:var(--suave);font-weight:650}
 dd{margin:0}

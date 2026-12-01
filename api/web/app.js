@@ -1,8 +1,5 @@
 const $ = id => document.getElementById(id);
-const modoServidor = document.body.hasAttribute("data-api");
-const modoOnline = !modoServidor && new URLSearchParams(window.location.search).get("modo") === "api";
-const apiBase = modoServidor ? window.location.origin : modoOnline ? "https://rede-saber-60-api-devmarquesx.onrender.com" : "";
-const storage = "rede-saber-sessao-v2:" + (apiBase ? "api" : "navegador");
+const storage = "rede-saber-sessao-v2:api";
 const vazio = () => ({
   token:"", papel:"", perfil_id:"", pedido_id:"", par_id:"", encontro:"", municipio:"",
   escola:null, distanciaMaxima:null, confirmacaoPendente:null, inscrito:false, retirado:false,
@@ -34,6 +31,8 @@ const rotaEscola = "/api/preferencia_escola";
 const rotaConfirmacao = "/api/confirmar";
 const rotaAgendar = "/api/agendar";
 const mapaEscolas = "mapa-escolas";
+const telaEscola = "escola-escolhida";
+let escolaPendente = null;
 const podeAgendar = () => ses.inscrito && ses.perfil_id && ses.par_id &&
   ses.pareamentoAprovado && ses.responsavelAutorizou;
 
@@ -45,7 +44,6 @@ function option(value, label = value) {
 }
 
 async function api(path, payload) {
-  if (!apiBase) return window.redeSaberDemo.api(path, payload, ses.token);
   const headers = {Accept: "application/json"};
   if (payload !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -53,7 +51,7 @@ async function api(path, payload) {
   }
   let resposta;
   try {
-    resposta = await fetch(apiBase + path, {
+    resposta = await fetch(path, {
       headers, signal:AbortSignal.timeout(25000),
       ...(payload === undefined ? {} : {method:"POST",body:JSON.stringify(payload)}),
     });
@@ -66,6 +64,7 @@ async function api(path, payload) {
   }
   const dados = await resposta.json();
   if (resposta.status === 401 && path !== "/api/login") {
+    escolaPendente = null;
     Object.assign(ses,vazio());
     guardar();
     atualizarSessao();
@@ -348,16 +347,48 @@ async function salvarEscola(escolha) {
   return salva;
 }
 
+function revisarEscola(escolha) {
+  escolaPendente = escolha;
+  atualizarSessao();
+  $("titulo-escola-confirmacao").focus();
+}
+
+function mostrarEscola() {
+  const escola = escolaPendente ?? ses.escola;
+  $("titulo-escola-confirmacao").textContent = escolaPendente ? "Confirme sua escola" : "Escola confirmada";
+  $("confirmacao-escola-nome").textContent = escola.nome;
+  const uf = escola.uf ?? municipios.find(m => m.codigo_municipio === escola.codigo_municipio)?.uf;
+  $("confirmacao-escola-municipio").textContent = uf ? escola.municipio + " (" + uf + ")" : escola.municipio;
+  $("confirmacao-escola-distancia").textContent = [
+    escola.distancia_km == null ? "" : distanciaTexto.format(escola.distancia_km) + " km em linha reta",
+    escola.localizacao_aproximada ? "Localização aproximada" : "",
+  ].filter(Boolean).join(" · ");
+  $("confirmacao-escola-orientacao").textContent = escolaPendente ?
+    "Confira os dados e confirme se deseja atender nesta escola." :
+    "Sua escolha foi salva. A escola pode publicar um pedido para organizar o encontro.";
+  $("confirmacao-escola-erro").textContent = "";
+  $("confirmar-escola").hidden = !escolaPendente;
+  $("voltar-mapa").textContent = escolaPendente ? "Voltar ao mapa" : "Trocar escola";
+}
+
 function render() {
   const caminho = $("acao").value;
-  const mapaAberto = caminho === mapaEscolas && ses.papel === "idoso" && ses.inscrito;
+  const podeEscolher = ses.papel === "idoso" && ses.inscrito;
+  const mapaAberto = podeEscolher && caminho === mapaEscolas;
+  const escolaAberta = podeEscolher && caminho === telaEscola && Boolean(escolaPendente ?? ses.escola);
   $("cadastro-confirmado").hidden = true;
   $("painel-escolas").hidden = !mapaAberto;
-  $("painel-operacao").hidden = mapaAberto || !ses.papel;
+  $("painel-escola-confirmacao").hidden = !escolaAberta;
+  $("painel-operacao").hidden = mapaAberto || escolaAberta || !ses.papel;
+  if (escolaAberta) {
+    $("formulario").replaceChildren();
+    mostrarEscola();
+    return;
+  }
   if (mapaAberto) {
     $("formulario").replaceChildren();
     window.redeSaberEscolas.abrir({municipios,perfil:ses.perfil_id,municipio:ses.municipio,
-      distanciaMaxima:ses.distanciaMaxima,escolha:ses.escola,selecionar:salvarEscola});
+      distanciaMaxima:ses.distanciaMaxima,escolha:ses.escola,selecionar:revisarEscola});
     return;
   }
   const acao = caminho.split("/").pop();
@@ -481,10 +512,16 @@ function atualizarSessao() {
   $("acao").replaceChildren();
   if (!ativo) {
     $("painel-escolas").hidden = true;
+    $("painel-escola-confirmacao").hidden = true;
     $("formulario").replaceChildren();
     return;
   }
-  if (ses.papel === "idoso" && ses.inscrito) $("acao").append(option(mapaEscolas,"Escolher escola"));
+  if (ses.papel === "idoso" && ses.inscrito) {
+    if (escolaPendente || ses.escola) {
+      $("acao").append(option(telaEscola,escolaPendente ? "Confirmar escola" : "Ver escola confirmada"));
+    }
+    $("acao").append(option(mapaEscolas,"Escolher escola"));
+  }
   for (const [caminho, item] of Object.entries(operacoes)) {
     if (caminho === rotaEscola) continue;
     if (!ses.perfil_id && caminho !== "/api/cadastro") continue;
@@ -522,17 +559,15 @@ async function mudarPapel() {
   $("tentar").hidden = true;
   $("painel-operacao").hidden = true;
   $("painel-escolas").hidden = true;
+  $("painel-escola-confirmacao").hidden = true;
+  escolaPendente = null;
   $("acoes-sessao").hidden = true;
   $("formulario").replaceChildren();
   statusAcesso("Carregando operações...");
   try {
     if (!operacoes) await carregarDados();
-    const acesso = {papel};
-    // Aceita versões da API que ainda publicam o código de acesso anterior.
-    if (apiBase && config.codigo_demo) acesso.codigo_demo = config.codigo_demo;
-    const login = await api("/api/login",acesso);
+    const login = await api("/api/login",{papel});
     if (login.nova_sessao) Object.assign(ses,vazio());
-    if (!apiBase) Object.assign(ses,window.redeSaberDemo.ids());
     ses.token = login.token;
     ses.papel = login.papel;
     if (ses.papel === "idoso" && ses.perfil_id) {
@@ -555,11 +590,6 @@ async function mudarPapel() {
 }
 
 function iniciar() {
-  const modo = $("alternar-modo");
-  if (modoOnline && modo) {
-    modo.href = "./";
-    modo.textContent = "Abrir versão no navegador";
-  }
   const seletor = $("papel");
   seletor.append(...Object.entries(papeis).map(item=>option(...item)));
   seletor.value = Object.hasOwn(papeis,ses.papel) ? ses.papel : "familiar";
@@ -579,6 +609,33 @@ function iniciar() {
       $("titulo-operacao").focus();
     }
   };
+  $("confirmar-escola").onclick = async () => {
+    const escolha = escolaPendente;
+    if (!escolha) return;
+    const controles = ["confirmar-escola","voltar-mapa","papel","acao"].map($);
+    for (const controle of controles) controle.disabled = true;
+    $("confirmacao-escola-erro").textContent = "";
+    try {
+      await salvarEscola(escolha);
+      if (escolaPendente !== escolha || $("acao").value !== telaEscola) return;
+      escolaPendente = null;
+      atualizarSessao();
+      $("titulo-escola-confirmacao").focus();
+    } catch (erro) {
+      if (escolaPendente === escolha) $("confirmacao-escola-erro").textContent = erro.message;
+    } finally {
+      for (const controle of controles) controle.disabled = false;
+    }
+  };
+  $("voltar-mapa").onclick = () => {
+    escolaPendente = null;
+    atualizarSessao();
+    if ($("acao").value !== mapaEscolas) {
+      $("acao").value = mapaEscolas;
+      render();
+    }
+    $("titulo-escolas").focus();
+  };
   $("acao").onchange = () => { mensagem(""); render(); };
   mudarPapel();
 }
@@ -593,7 +650,7 @@ $("instalar").onclick = async () => {
   $("instalar").hidden = true;
 };
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register(modoServidor ? "/sw.js" : "./sw.js").catch(erro => {
+  navigator.serviceWorker.register("/sw.js").catch(erro => {
     console.warn("Recurso de instalação indisponível.",erro);
     $("instalar").hidden = true;
   });
@@ -602,8 +659,7 @@ if ("serviceWorker" in navigator) {
 $("reiniciar").onclick = async () => {
   if (!window.confirm("Reiniciar esta sessão?")) return;
   try {
-    if (apiBase && ses.token) await api("/api/reiniciar",{});
-    if (!apiBase) window.redeSaberDemo.reiniciar();
+    if (ses.token) await api("/api/reiniciar",{});
   } catch (erro) {
     if (ses.token) {
       mensagem(erro.message,true);

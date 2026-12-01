@@ -9,8 +9,7 @@ window.redeSaberEscolas = (() => {
   const comparador = new Intl.Collator("pt-BR");
   const formatar = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
   const normalizar = valor => valor.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase().trim();
-  let conjuntos, carga, contexto, origem, escolhida, selecionando;
-  let destacarEscolha = false;
+  let conjuntos, carga, contexto, origem, escolhida;
   let ranking = [], resultados = [], limite = passo, geracaoLocal = 0;
 
   function distanciaKm(a,b) {
@@ -59,7 +58,6 @@ window.redeSaberEscolas = (() => {
 
   function adotarOrigem(valor) {
     origem = valor;
-    destacarEscolha = false;
     limite = passo;
     atualizarRanking();
     renderizar();
@@ -141,29 +139,12 @@ window.redeSaberEscolas = (() => {
     botao.textContent = ativo ? "Selecionada" : "Escolher escola";
     botao.className = ativo ? "secundario" : "";
     botao.setAttribute("aria-label",(ativo ? "Escola selecionada " : "Escolher ") + escola.nome);
-    botao.disabled = selecionando;
-    botao.onclick = async () => {
-      if (selecionando) return;
-      selecionando = true;
-      const tela = contexto;
-      for (const item of el("lista-escolas-proximas").querySelectorAll("button")) item.disabled = true;
-      try {
-        const valor = {escola_id:escola.id,nome:escola.nome,municipio:escola.municipio};
-        if (origem?.codigoMunicipio) valor.origem_municipio = origem.codigoMunicipio;
-        else if (origem) Object.assign(valor,{latitude:origem.lat,longitude:origem.lon});
-        const salvo = await tela.selecionar(valor);
-        if (tela === contexto) {
-          escolhida = salvo;
-          destacarEscolha = true;
-          renderizar();
-          status("escolas-status","Escola selecionada.");
-        }
-      } catch (erro) {
-        if (tela === contexto) status("escolas-status",erro.message,true);
-      } finally {
-        selecionando = false;
-        for (const item of el("lista-escolas-proximas").querySelectorAll("button")) item.disabled = false;
-      }
+    botao.onclick = () => {
+      const valor = {escola_id:escola.id,nome:escola.nome,municipio:escola.municipio,uf:escola.uf,
+        distancia_km:km,localizacao_aproximada:escola.aproximada};
+      if (origem?.codigoMunicipio) valor.origem_municipio = origem.codigoMunicipio;
+      else if (origem) Object.assign(valor,{latitude:origem.lat,longitude:origem.lon});
+      contexto.selecionar(valor);
     };
     li.append(info,botao);
     return li;
@@ -189,7 +170,7 @@ window.redeSaberEscolas = (() => {
   function desenhar() {
     const preferida = escolhida && conjuntos.mapaPorId.get(escolhida.escola_id);
     const pinos = resultados.slice(0,Math.min(limite,12)).map(r=>r.escola);
-    if (preferida && (destacarEscolha || !pinos.length) && !pinos.some(e=>e.id === preferida.id)) {
+    if (preferida && !pinos.length) {
       pinos.push(preferida);
     }
     const escolhidaNoMapa = preferida && pinos.find(e=>e.id === preferida.id);
@@ -303,7 +284,6 @@ window.redeSaberEscolas = (() => {
     contexto = novoContexto;
     painel.hidden = false;
     escolhida = contexto.escolha;
-    destacarEscolha = false;
     const seletor = el("origem-municipio");
     const botao = el("usar-localizacao");
     seletor.disabled = botao.disabled = true;
@@ -338,7 +318,7 @@ window.redeSaberEscolas = (() => {
   el("origem-municipio").onchange = selecionarMunicipio;
   el("usar-localizacao").onclick = localizar;
   for (const id of ["busca-escolas-proximas","incluir-aproximadas"]) {
-    el(id).addEventListener(id.startsWith("busca") ? "input" : "change",()=>{ limite = passo; destacarEscolha = false; renderizar(); });
+    el(id).addEventListener(id.startsWith("busca") ? "input" : "change",()=>{ limite = passo; renderizar(); });
   }
   el("tentar-escolas").onclick = () => abrir(contexto);
   el("mais-escolas").onclick = () => { limite += passo; renderizar(); };

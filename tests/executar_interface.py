@@ -1,7 +1,5 @@
-"""Executa o fluxo de cadastro e agendamento em Chrome nos dois modos."""
+"""Executa o fluxo de cadastro e agendamento em Chrome com a API."""
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
@@ -25,5 +23,4 @@ def validar(servidor):
 
 
 if __name__ == "__main__":
-    validar(ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=RAIZ)))
     validar(ServidorOnline(("127.0.0.1", 0)))

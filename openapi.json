@@ -3,7 +3,7 @@
   "info": {
     "title": "Rede Saber 60+ · API do MVP",
     "version": "1.1.0",
-    "description": "Contrato compartilhado pela API e pela versão estática da Plataforma de Encontros."
+    "description": "Contrato HTTP da Plataforma de Encontros."
   },
   "paths": {
     "/api/config": {

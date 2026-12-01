@@ -10,10 +10,10 @@
   <link rel="icon" href="/icone-192.png">
   <link rel="stylesheet" href="/tema.css">
   <script src="/web/csv.js" defer></script>
-  <script src="/escolas.js?v=4" defer></script>
-  <script src="/app.js?v=6" defer></script>
+  <script src="/escolas.js?v=5" defer></script>
+  <script src="/app.js?v=7" defer></script>
 </head>
-<body data-api>
+<body>
   <header>
     <div class="cabecalho">
       <a class="marca" href="/">Rede Saber 60+</a>
@@ -45,6 +45,18 @@
         <dl id="resumo" hidden></dl>
         <button id="continuar-idoso" type="button" hidden>Abrir confirmação do idoso</button>
         <button id="continuar-agendamento" type="button" hidden>Abrir tela de agendamento</button>
+      </section>
+      <section class="painel" id="painel-escola-confirmacao" aria-labelledby="titulo-escola-confirmacao" hidden>
+        <h2 id="titulo-escola-confirmacao" tabindex="-1">Confirme sua escola</h2>
+        <div class="escola-preferida">
+          <h3 id="confirmacao-escola-nome"></h3>
+          <p id="confirmacao-escola-municipio"></p>
+          <p id="confirmacao-escola-distancia"></p>
+        </div>
+        <p id="confirmacao-escola-orientacao"></p>
+        <p class="ajuda" id="confirmacao-escola-erro" role="alert"></p>
+        <button id="confirmar-escola" type="button">Confirmar escola</button>
+        <button class="secundario" id="voltar-mapa" type="button">Voltar ao mapa</button>
       </section>
       <section class="painel escolas" id="painel-escolas" aria-labelledby="titulo-escolas" hidden>
         <h2 id="titulo-escolas" tabindex="-1">Escolas próximas</h2>

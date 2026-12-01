@@ -4,7 +4,7 @@ const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const { setTimeout: pause } = require("node:timers/promises");
 
-const [url, perfil] = process.argv.slice(2);
+const [url, perfil, destino = new URL(url).origin] = process.argv.slice(2);
 const navegador = process.env.CHROME_PATH || (process.platform === "win32" ?
   "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
 const chrome = spawn(navegador,["--headless","--no-first-run","--disable-background-networking",
@@ -84,6 +84,8 @@ async function executar() {
   await enviar("Emulation.setDeviceMetricsOverride",{width:412,height:915,deviceScaleFactor:1,mobile:true});
   await enviar("Page.navigate",{url});
   await esperar("cadastro",()=>js('Boolean(document.querySelector("#campo-cpf"))'));
+  assert.equal(await js("location.origin"),destino);
+  assert.equal(await js('Boolean(document.querySelector("#alternar-modo"))'),false);
   await papel("coordenacao");
   assert.equal(await temAcao("/api/agendar"),false);
   assert.equal(await texto("#titulo-operacao"),"Comece pelo cadastro");
@@ -101,15 +103,37 @@ async function executar() {
   await js('document.querySelector("#campo-aceite").checked=true');
   await submit();
   await esperar("mapa",()=>js('!document.querySelector("#painel-escolas").hidden'));
-  await enviar("Browser.grantPermissions",{origin:new URL(url).origin,permissions:["geolocation"]});
+  await enviar("Browser.grantPermissions",{origin:destino,permissions:["geolocation"]});
   await enviar("Emulation.setGeolocationOverride",{latitude:-1.45,longitude:-48.49,accuracy:20});
   await esperar("escolas",()=>js('Boolean(document.querySelector("#lista-escolas-proximas button"))'));
   await clicar("#usar-localizacao");
   await esperar("localização",async ()=>(await texto("#origem-status")).includes("localização do aparelho"));
   assert.match(await texto("#escola-mais-proxima"),/Mais próxima/);
   await clicar("#lista-escolas-proximas button");
-  await esperar("escola escolhida",()=>js('!document.querySelector("#escola-preferida").hidden'));
-  const nome = (await texto("#escola-preferida-nome")).split(" · ")[0];
+  await esperar("revisão da escola",()=>js('!document.querySelector("#painel-escola-confirmacao").hidden'));
+  assert.equal(await texto("#titulo-escola-confirmacao"),"Confirme sua escola");
+  assert.equal(await js('document.querySelector("#painel-escolas").hidden'),true);
+  assert.match(await texto("#confirmacao-escola-distancia"),/km em linha reta/);
+  const nome = await texto("#confirmacao-escola-nome");
+  const escolhaGravada = () => js(`(async () => {
+    const {token,perfil_id} = JSON.parse(sessionStorage.getItem("rede-saber-sessao-v2:api"));
+    const consulta = await fetch("/api/consultar", {
+      method:"POST", headers: {"Content-Type":"application/json",Authorization:"Bearer "+token},
+      body:JSON.stringify({perfil_id}),
+    });
+    return (await consulta.json()).escola_preferida?.nome ?? null;
+  })()`);
+  assert.equal(await escolhaGravada(),null);
+  await clicar("#voltar-mapa");
+  await esperar("retorno ao mapa",()=>js('!document.querySelector("#painel-escolas").hidden && Boolean(document.querySelector("#lista-escolas-proximas button"))'));
+  await clicar("#lista-escolas-proximas button");
+  await clicar("#confirmar-escola");
+  await esperar("escola confirmada",async ()=>(await texto("#titulo-escola-confirmacao")) === "Escola confirmada");
+  assert.equal(await escolhaGravada(),nome);
+  await js("window.antesDaRecarga = true");
+  await enviar("Page.reload");
+  await esperar("tela da escola após recarregar",()=>js('!window.antesDaRecarga && document.querySelector("#painel-escola-confirmacao")?.hidden === false'));
+  assert.equal(await texto("#confirmacao-escola-nome"),nome);
 
   await papel("triagem");
   await acao("/api/certidao");

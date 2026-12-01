@@ -3,85 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#15483c">
-  <meta name="description" content="Protótipo acadêmico da Plataforma de Encontros Rede Saber 60+.">
-  <title>Plataforma de Encontros | Rede Saber 60+</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icone-192.png">
+  <meta http-equiv="refresh" content="0; url=https://rede-saber-60-api-devmarquesx.onrender.com/">
+  <title>Rede Saber 60+</title>
+  <link rel="canonical" href="https://rede-saber-60-api-devmarquesx.onrender.com/">
   <link rel="stylesheet" href="./tema.css">
-  <script src="./demo.js?v=4" defer></script>
-  <script src="./web/csv.js" defer></script>
-  <script src="./escolas.js?v=4" defer></script>
-  <script src="./app.js?v=6" defer></script>
 </head>
 <body>
-  <header>
-    <div class="cabecalho">
-      <a class="marca" href="./">Rede Saber 60+</a>
-      <nav aria-label="Páginas do projeto"><a href="./observatorio.html">Observatório</a><a href="./entregas.html">Materiais do projeto</a></nav>
-    </div>
-  </header>
   <main>
-    <h1>Plataforma de Encontros</h1>
-    <p class="introducao">Selecione seu papel para fazer um cadastro ou acompanhar um encontro.</p>
-    <p class="introducao"><a id="alternar-modo" class="download" href="./?modo=api">Abrir plataforma com API online</a></p>
-    <div class="grade">
-      <section class="controles" aria-labelledby="titulo-sessao">
-        <h2 id="titulo-sessao">Acesso</h2>
-        <label for="papel">Papel</label>
-        <select id="papel" disabled></select>
-        <div id="acesso-status" role="status" aria-live="polite"></div>
-        <button id="tentar" class="secundario" type="button" hidden>Tentar novamente</button>
-        <div id="acoes-sessao" hidden>
-          <label for="acao">O que você quer fazer?</label>
-          <select id="acao"></select>
-          <button id="reiniciar" class="secundario" type="button">Reiniciar sessão</button>
-        </div>
-        <button id="instalar" type="button" hidden>Instalar aplicativo</button>
-      </section>
-      <section class="painel" id="painel-operacao" aria-labelledby="titulo-operacao" hidden>
-        <h2 id="titulo-operacao" tabindex="-1">Operação</h2>
-        <noscript>Ative o JavaScript para usar a demonstração.</noscript>
-        <form id="formulario"></form>
-        <div id="mensagem" role="status" aria-live="polite"></div>
-        <dl id="resumo" hidden></dl>
-        <button id="continuar-idoso" type="button" hidden>Abrir confirmação do idoso</button>
-        <button id="continuar-agendamento" type="button" hidden>Abrir tela de agendamento</button>
-      </section>
-      <section class="painel escolas" id="painel-escolas" aria-labelledby="titulo-escolas" hidden>
-        <h2 id="titulo-escolas" tabindex="-1">Escolas próximas</h2>
-        <p id="cadastro-confirmado" role="status" hidden>Cadastro confirmado. Escolha uma escola para atender.</p>
-        <div id="escola-preferida" class="escola-preferida" hidden>
-          <h3>Escola escolhida</h3>
-          <p id="escola-preferida-nome"></p>
-          <p id="escola-preferida-distancia"></p>
-          <p id="escola-preferida-link"></p>
-        </div>
-        <div class="escola-filtros">
-          <div>
-            <label for="origem-municipio">Município de partida</label>
-            <select id="origem-municipio"><option value="">Escolha o município</option></select>
-          </div>
-          <button type="button" class="secundario" id="usar-localizacao">Usar minha localização</button>
-        </div>
-        <p id="origem-status" class="ajuda" role="status" aria-live="polite"></p>
-        <label for="busca-escolas-proximas">Buscar escola ou município</label>
-        <input type="search" id="busca-escolas-proximas">
-        <label class="check filtro-precisao"><input type="checkbox" id="incluir-aproximadas"> Incluir escolas com localização aproximada</label>
-        <p id="escola-mais-proxima" class="escola-mais-proxima" hidden></p>
-        <div id="mapa-escolas-quadro" hidden>
-          <figure class="mapa-escolas">
-            <canvas id="mapa-escolas" role="img" aria-label="Mapa das escolas e do ponto de partida"></canvas>
-            <figcaption id="mapa-legenda"></figcaption>
-          </figure>
-          <p class="ajuda">Distância em linha reta. Posições aproximadas usam o centro do município.</p>
-        </div>
-        <p id="escolas-status" role="status" aria-live="polite"></p>
-        <button type="button" id="tentar-escolas" hidden>Tentar novamente</button>
-        <ul id="lista-escolas-proximas" class="lista-escolas"></ul>
-        <button type="button" class="secundario" id="mais-escolas" hidden>Mostrar mais escolas</button>
-      </section>
-    </div>
+    <h1>Rede Saber 60+</h1>
+    <p class="introducao"><a href="https://rede-saber-60-api-devmarquesx.onrender.com/">Abrir Plataforma de Encontros</a></p>
+    <p><a href="./entregas.html">Materiais do projeto</a></p>
   </main>
 </body>
 </html>
