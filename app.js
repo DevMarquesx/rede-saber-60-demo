@@ -3,7 +3,7 @@ const modoServidor = document.body.hasAttribute("data-api");
 const modoOnline = !modoServidor && new URLSearchParams(window.location.search).get("modo") === "api";
 const apiBase = modoServidor ? window.location.origin : modoOnline ? "https://rede-saber-60-api-devmarquesx.onrender.com" : "";
 const storage = "rede-saber-sessao-v2:" + (apiBase ? "api" : "navegador");
-const vazio = () => ({ token: "", papel: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "", municipio: "", escola: null });
+const vazio = () => ({ token: "", papel: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "", municipio: "", escola: null, confirmacaoPendente: null });
 const ses = vazio();
 try { Object.assign(ses, JSON.parse(sessionStorage.getItem(storage))); } catch { /* Estado desta página. */ }
 function guardar() {
@@ -26,6 +26,7 @@ const rotulos = {
 let config, municipios, operacoes;
 const titulos = {"/api/certidao": "Registrar certidão"};
 const rotaEscola = "/api/preferencia_escola";
+const rotaConfirmacao = "/api/confirmar";
 const mapaEscolas = "mapa-escolas";
 
 function option(value, label = value) {
@@ -111,6 +112,12 @@ function mensagem(texto, erro = false) {
   $("mensagem").textContent = texto;
   $("mensagem").dataset.erro = erro;
   $("resumo").hidden = true;
+  $("continuar-idoso").hidden = true;
+}
+
+function mostrarConfirmacaoPendente() {
+  mensagem("Cadastro enviado. Agora a pessoa idosa precisa confirmar.");
+  $("continuar-idoso").hidden = false;
 }
 
 function mostrar(linhas) {
@@ -130,7 +137,11 @@ const percentual = new Intl.NumberFormat("pt-BR", {style:"percent", maximumFract
 function apresentar(acao, valor, payload) {
   const idCampo = {cadastro:"perfil_id", publicar:"pedido_id", agendar:"encontro"}[acao];
   if (idCampo) ses[idCampo] = valor.id;
-  if (acao === "cadastro") ses.municipio = payload.municipio;
+  if (acao === "cadastro") {
+    ses.municipio = payload.municipio;
+    ses.confirmacaoPendente = valor.status === "aguardando confirmação do idoso";
+  }
+  if (acao === "confirmar" || acao === "retirar") ses.confirmacaoPendente = false;
   if (acao === "consultar") {
     if (valor.municipio) ses.municipio = valor.municipio;
     if (valor.escola_preferida) ses.escola = valor.escola_preferida;
@@ -142,6 +153,18 @@ function apresentar(acao, valor, payload) {
   }
   if (acao === "publicar") ses.par_id = ses.encontro = "";
   guardar();
+  if (acao === "cadastro" && ses.confirmacaoPendente) {
+    mostrarConfirmacaoPendente();
+    $("continuar-idoso").focus();
+    return;
+  }
+  if (acao === "confirmar") {
+    $("acao").value = mapaEscolas;
+    render();
+    $("cadastro-confirmado").hidden = false;
+    $("titulo-escolas").focus();
+    return;
+  }
   if (acao === "sugerir") {
     const primeiro = valor[0];
     ses.par_id = primeiro?.id || "";
@@ -196,6 +219,7 @@ function campo(nome, spec, obrigatorio, acao) {
     input.checked = ["aprovado","presente"].includes(nome);
     label.className = "check";
     if (nome === "ativo") label.textContent = acao === "saude" ? "Conceder consentimento de saúde" : "Autorizar a participação da criança";
+    if (nome === "aceite" && acao === "confirmar") label.textContent = "Confirmo meu cadastro e autorizo o vínculo com meu responsável, se houver.";
     label.prepend(input);
     wrapper.append(label);
     return wrapper;
@@ -237,6 +261,7 @@ async function salvarEscola(escolha) {
 function render() {
   const caminho = $("acao").value;
   const mapaAberto = caminho === mapaEscolas && ses.papel === "idoso";
+  $("cadastro-confirmado").hidden = true;
   $("painel-escolas").hidden = !mapaAberto;
   $("painel-operacao").hidden = mapaAberto || !ses.papel;
   if (mapaAberto) {
@@ -252,8 +277,9 @@ function render() {
   $("titulo-operacao").textContent = titulos[caminho] || operacao.summary;
   const schema = operacao.requestBody.content["application/json"].schema;
   const avisos = {
-    cadastro: "A inscrição usa saberes, disponibilidade e município para sugerir encontros. Propostas do familiar ou do CRAS aguardam confirmação do idoso.",
-    confirmar: "A confirmação ativa a participação do idoso e, se houver um familiar indicado, seu acesso ao perfil operacional.",
+    cadastro: ses.papel === "idoso" ? "Preencha seus dados para começar." :
+      "Preencha os dados da pessoa idosa. Depois, ela poderá confirmar o cadastro e escolher a escola.",
+    confirmar: "Marque a caixa e confirme seu cadastro para abrir o mapa de escolas.",
     saude: "O IVCF-20 é opcional e serve para ajustes de acessibilidade. Deixe a opção desmarcada para revogar.",
     autorizar: "O programa usa turma e autorização para organizar um encontro supervisionado. Deixe a opção desmarcada para revogar.",
   };
@@ -265,13 +291,21 @@ function render() {
   }
   for (const [nome, spec] of Object.entries(schema.properties)) {
     if (nome === "vinculo" && ses.papel !== "familiar") continue;
+    if (acao === "confirmar" && nome === "perfil_id" && ses.perfil_id) {
+      const perfil = document.createElement("input");
+      perfil.type = "hidden";
+      perfil.name = nome;
+      perfil.value = ses.perfil_id;
+      form.append(perfil);
+      continue;
+    }
     form.append(campo(nome, spec, schema.required.includes(nome), acao));
   }
   const pedeAceite = (acao === "cadastro" && ses.papel === "idoso") || acao === "confirmar";
   if (pedeAceite) form.append(campo("aceite", {type:"boolean"}, true, acao));
   const enviar = document.createElement("button");
   enviar.type = "submit";
-  enviar.textContent = "Executar";
+  enviar.textContent = ({cadastro:"Enviar cadastro",confirmar:"Confirmar cadastro"})[acao] || "Executar";
   form.append(enviar);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -336,8 +370,12 @@ function atualizarSessao() {
     const perfis = descricao.slice("Papéis da demo: ".length,-1).split(", ");
     if (perfis.includes(ses.papel)) $("acao").append(option(caminho,titulos[caminho] || item.post.summary));
   }
+  if (ses.papel === "idoso" && ses.confirmacaoPendente) $("acao").value = rotaConfirmacao;
   mensagem("");
   render();
+  if (ses.papel !== "idoso" && ses.confirmacaoPendente && $("acao").value === "/api/cadastro") {
+    mostrarConfirmacaoPendente();
+  }
 }
 
 async function carregarDados() {
@@ -367,6 +405,11 @@ async function mudarPapel() {
     if (!apiBase) Object.assign(ses,window.redeSaberDemo.ids());
     ses.token = login.token;
     ses.papel = login.papel;
+    if (ses.papel === "idoso" && ses.perfil_id && ses.confirmacaoPendente === null) {
+      const perfil = await api("/api/consultar",{perfil_id:ses.perfil_id});
+      ses.confirmacaoPendente = perfil.consentimento_programa === false;
+      if (perfil.municipio) ses.municipio = perfil.municipio;
+    }
     guardar();
     statusAcesso("");
     atualizarSessao();
@@ -393,6 +436,11 @@ function iniciar() {
   seletor.value = Object.hasOwn(papeis,ses.papel) ? ses.papel : "familiar";
   seletor.onchange = mudarPapel;
   $("tentar").onclick = mudarPapel;
+  $("continuar-idoso").onclick = async () => {
+    seletor.value = "idoso";
+    await mudarPapel();
+    if ($("acao").value === rotaConfirmacao) $("titulo-operacao").focus();
+  };
   $("acao").onchange = () => { mensagem(""); render(); };
   mudarPapel();
 }

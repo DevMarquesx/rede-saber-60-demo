@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/tema.css">
   <script src="/web/csv.js" defer></script>
   <script src="/escolas.js?v=3" defer></script>
-  <script src="/app.js?v=4" defer></script>
+  <script src="/app.js?v=5" defer></script>
 </head>
 <body data-api>
   <header>
@@ -38,14 +38,16 @@
         <button id="instalar" type="button" hidden>Instalar aplicativo</button>
       </section>
       <section class="painel" id="painel-operacao" aria-labelledby="titulo-operacao" hidden>
-        <h2 id="titulo-operacao">Operação</h2>
+        <h2 id="titulo-operacao" tabindex="-1">Operação</h2>
         <noscript>Ative o JavaScript para usar a demonstração.</noscript>
         <form id="formulario"></form>
         <div id="mensagem" role="status" aria-live="polite"></div>
         <dl id="resumo" hidden></dl>
+        <button id="continuar-idoso" type="button" hidden>Abrir confirmação do idoso</button>
       </section>
       <section class="painel escolas" id="painel-escolas" aria-labelledby="titulo-escolas" hidden>
-        <h2 id="titulo-escolas">Escolas próximas</h2>
+        <h2 id="titulo-escolas" tabindex="-1">Escolas próximas</h2>
+        <p id="cadastro-confirmado" role="status" hidden>Cadastro confirmado. Escolha uma escola para atender.</p>
         <div id="escola-preferida" class="escola-preferida" hidden>
           <h3>Escola escolhida</h3>
           <p id="escola-preferida-nome"></p>

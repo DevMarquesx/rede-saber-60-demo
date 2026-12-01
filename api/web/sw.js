@@ -1,4 +1,4 @@
-const chave = "saber60-interface-v4";
+const chave = "saber60-interface-v5";
 const shell = ["/app", "/app.js", "/tema.css", "/icone-192.png", "/web/csv.js", "/escolas.js", "/municipios_posicoes.json"];
 self.addEventListener("install", event => event.waitUntil(caches.open(chave).then(cache => cache.addAll(shell))));
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys =>
