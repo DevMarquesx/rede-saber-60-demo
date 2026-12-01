@@ -8,6 +8,8 @@ A página de materiais inclui os seis entregáveis, o notebook executado e um ZI
 
 ## API Python na nuvem
 
+[Plataforma com API](https://rede-saber-60-api-devmarquesx.onrender.com/) · [OpenAPI](https://rede-saber-60-api-devmarquesx.onrender.com/openapi.json) · [Status](https://rede-saber-60-api-devmarquesx.onrender.com/healthz)
+
 O arquivo `render.yaml` configura um único serviço web no plano **Free**, com o código em `api/` e verificação em `/healthz`. O serviço também serve a interface que usa a API HTTP. Leia o contrato em `/openapi.json` no endereço atribuído pelo Render.
 
 [Implantar a API no Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FDevMarquesx%2Frede-saber-60-demo)
