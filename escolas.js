@@ -30,7 +30,7 @@ window.redeSaberEscolas = (() => {
       })).then(([csv,malha,centros]) => {
         const escolas = lerTabelaCSV(csv.replace(/^\uFEFF/,"")).filter(e=>Number.isFinite(e.lat) && Number.isFinite(e.lon))
           .map(e=>({
-            id:e.CO_ENTIDADE, nome:e.NO_ENTIDADE, municipio:e.NO_MUNICIPIO, uf:e.SG_UF,
+            id:e.CO_ENTIDADE, nome:e.NO_ENTIDADE, municipio:e.NO_MUNICIPIO, codigoMunicipio:e.CO_MUNICIPIO, uf:e.SG_UF,
             lat:e.lat,lon:e.lon, aproximada:e.precisao !== "exata_osm",
             busca:normalizar(e.NO_ENTIDADE + " " + e.NO_MUNICIPIO + " " + e.SG_UF),
           })).sort((a,b)=>comparador.compare(a.nome,b.nome));
@@ -74,7 +74,7 @@ window.redeSaberEscolas = (() => {
       status("origem-status","");
       return;
     }
-    adotarOrigem({lat:centro[0],lon:centro[1]});
+    adotarOrigem({lat:centro[0],lon:centro[1],codigoMunicipio:seletor.value});
     status("origem-status","Origem no centro de " + seletor.selectedOptions[0].textContent + ".");
   }
 
@@ -149,7 +149,8 @@ window.redeSaberEscolas = (() => {
       for (const item of el("lista-escolas-proximas").querySelectorAll("button")) item.disabled = true;
       try {
         const valor = {escola_id:escola.id,nome:escola.nome,municipio:escola.municipio};
-        if (km != null) valor.distancia_km = Math.round(km*10)/10;
+        if (origem?.codigoMunicipio) valor.origem_municipio = origem.codigoMunicipio;
+        else if (origem) Object.assign(valor,{latitude:origem.lat,longitude:origem.lon});
         const salvo = await tela.selecionar(valor);
         if (tela === contexto) {
           escolhida = salvo;
@@ -272,13 +273,13 @@ window.redeSaberEscolas = (() => {
     if (!conjuntos || painel.hidden) return;
     const busca = normalizar(el("busca-escolas-proximas").value);
     const aproximadas = el("incluir-aproximadas").checked;
-    resultados = origem || busca ? ranking.filter(({escola})=>
-      (aproximadas || !escola.aproximada) && escola.busca.includes(busca)) : [];
+    resultados = origem ? ranking.filter(({escola,km})=>
+      km <= contexto.distanciaMaxima && (aproximadas || !escola.aproximada) && escola.busca.includes(busca)) : [];
     el("lista-escolas-proximas").replaceChildren(...resultados.slice(0,limite).map(linha));
     el("mais-escolas").hidden = resultados.length <= limite;
     status("escolas-status",resultados.length ?
       formatar.format(Math.min(limite,resultados.length))+" de "+formatar.format(resultados.length)+" escolas" :
-      origem || busca ? "Nenhuma escola neste filtro." : "Escolha uma origem ou busque pelo nome da escola.");
+      origem ? "Nenhuma escola encontrada dentro da distância máxima do cadastro." : "Escolha de onde você vai sair.");
     const proxima = origem && resultados[0];
     el("escola-mais-proxima").hidden = !proxima;
     if (proxima) {
@@ -289,6 +290,16 @@ window.redeSaberEscolas = (() => {
   }
 
   async function abrir(novoContexto) {
+    const origemMudou = contexto?.perfil !== novoContexto.perfil || contexto?.municipio !== novoContexto.municipio;
+    if (origemMudou) {
+      geracaoLocal += 1;
+      origem = null;
+      el("origem-municipio").value = "";
+      el("busca-escolas-proximas").value = "";
+      el("incluir-aproximadas").checked = false;
+      limite = passo;
+      status("origem-status","");
+    }
     contexto = novoContexto;
     painel.hidden = false;
     escolhida = contexto.escolha;
@@ -306,7 +317,7 @@ window.redeSaberEscolas = (() => {
           if (!conjuntos.centros[municipio.codigo_municipio]) continue;
           const option = document.createElement("option");
           option.value = municipio.codigo_municipio;
-          option.textContent = municipio.municipio;
+          option.textContent = municipio.rotulo;
           seletor.append(option);
         }
       }
@@ -314,6 +325,7 @@ window.redeSaberEscolas = (() => {
         seletor.value = contexto.municipio;
         selecionarMunicipio();
       }
+      atualizarRanking();
       renderizar();
     } catch {
       status("escolas-status","Falha ao carregar as escolas.",true);
@@ -331,5 +343,9 @@ window.redeSaberEscolas = (() => {
   el("tentar-escolas").onclick = () => abrir(contexto);
   el("mais-escolas").onclick = () => { limite += passo; renderizar(); };
   new ResizeObserver(()=>{ if (conjuntos && !painel.hidden) desenhar(); }).observe(mapa);
-  return {abrir,buscar:async id=>(await carregar()).mapaPorId.get(id)};
+  return {
+    abrir, distanciaKm,
+    buscar:async id=>(await carregar()).mapaPorId.get(id),
+    listar:async municipio=>(await carregar()).escolas.filter(escola=>escola.codigoMunicipio === municipio),
+  };
 })();

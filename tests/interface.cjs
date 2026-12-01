@@ -1,0 +1,158 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { readFile } = require("node:fs/promises");
+const path = require("node:path");
+const { setTimeout: pause } = require("node:timers/promises");
+
+const [url, perfil] = process.argv.slice(2);
+const navegador = process.env.CHROME_PATH || (process.platform === "win32" ?
+  "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
+const chrome = spawn(navegador,["--headless","--no-first-run","--disable-background-networking",
+  ...(process.env.GITHUB_ACTIONS === "true" ? ["--no-sandbox"] : []),
+  "--remote-debugging-port=0","--user-data-dir=" + perfil,"about:blank"],
+{stdio:"ignore",windowsHide:true});
+let erroChrome;
+chrome.on("error", erro => { erroChrome = erro; });
+let websocket;
+
+async function esperar(descricao, teste) {
+  for (let tentativa = 0; tentativa < 240; tentativa++) {
+    if (erroChrome) throw erroChrome;
+    const valor = await teste();
+    if (valor) return valor;
+    await pause(100);
+  }
+  throw new Error("Tempo excedido esperando " + descricao);
+}
+
+async function executar() {
+  const porta = await esperar("Chrome", async () => {
+    try {
+      return (await readFile(path.join(perfil,"DevToolsActivePort"),"utf8")).split(/\r?\n/)[0];
+    } catch (erro) {
+      if (erro.code !== "ENOENT") throw erro;
+      return null;
+    }
+  });
+  const resposta = await fetch("http://127.0.0.1:" + porta + "/json/list");
+  const [aba] = await resposta.json();
+  websocket = new WebSocket(aba.webSocketDebuggerUrl);
+  await new Promise((ok, falha) => {
+    websocket.addEventListener("open",ok,{once:true});
+    websocket.addEventListener("error",falha,{once:true});
+  });
+  let contador = 0;
+  const pendentes = new Map();
+  websocket.addEventListener("message", evento => {
+    const mensagem = JSON.parse(evento.data);
+    const pedido = pendentes.get(mensagem.id);
+    if (!pedido) return;
+    pendentes.delete(mensagem.id);
+    if (mensagem.error) pedido.falha(new Error(mensagem.error.message));
+    else pedido.ok(mensagem.result);
+  });
+  function enviar(method,params={}) {
+    const id = ++contador;
+    return new Promise((ok,falha)=>{
+      pendentes.set(id,{ok,falha});
+      websocket.send(JSON.stringify({id,method,params}));
+    });
+  }
+  async function js(expression) {
+    const { result, exceptionDetails } = await enviar("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+    return result.value;
+  }
+  const seletorAcao = 'document.querySelector("#acao")';
+  const submit = () => js('document.querySelector("#formulario").requestSubmit()');
+  const temAcao = caminho => js(`[...${seletorAcao}.options].some(o=>o.value===${JSON.stringify(caminho)})`);
+  const texto = seletor => js(`document.querySelector(${JSON.stringify(seletor)}).textContent`);
+  const set = (id,valor)=>js(`document.getElementById(${JSON.stringify(id)}).value=${JSON.stringify(valor)}`);
+  async function papel(valor) {
+    await set("papel",valor);
+    await js('document.querySelector("#papel").dispatchEvent(new Event("change"))');
+    await esperar("papel " + valor,()=>js('!document.querySelector("#papel").disabled && !document.querySelector("#acoes-sessao").hidden'));
+  }
+  async function acao(nome) {
+    await esperar("ação " + nome,()=>temAcao(nome));
+    await set("acao",nome);
+    await js(`${seletorAcao}.dispatchEvent(new Event("change"))`);
+  }
+  const aguardarMensagem = mensagem => esperar(mensagem,async ()=>(await texto("#mensagem")).includes(mensagem));
+  const clicar = seletor => js(`document.querySelector(${JSON.stringify(seletor)}).click()`);
+
+  await enviar("Emulation.setDeviceMetricsOverride",{width:412,height:915,deviceScaleFactor:1,mobile:true});
+  await enviar("Page.navigate",{url});
+  await esperar("cadastro",()=>js('Boolean(document.querySelector("#campo-cpf"))'));
+  await papel("coordenacao");
+  assert.equal(await temAcao("/api/agendar"),false);
+  assert.equal(await texto("#titulo-operacao"),"Comece pelo cadastro");
+  await papel("familiar");
+  await js('document.querySelector("#campo-cpf").focus()');
+  await enviar("Input.insertText",{text:"00000000191"});
+  assert.equal(await js('document.querySelector("#campo-cpf").value'),"000.000.001-91");
+  await submit();
+  await aguardarMensagem("Agora a pessoa idosa precisa confirmar");
+  await clicar("#continuar-idoso");
+  await esperar("confirmação",()=>js(`${seletorAcao}.value==="/api/confirmar"`));
+  assert.equal(await temAcao("mapa-escolas"),false);
+  await submit();
+  await aguardarMensagem("Confirme a leitura");
+  await js('document.querySelector("#campo-aceite").checked=true');
+  await submit();
+  await esperar("mapa",()=>js('!document.querySelector("#painel-escolas").hidden'));
+  await enviar("Browser.grantPermissions",{origin:new URL(url).origin,permissions:["geolocation"]});
+  await enviar("Emulation.setGeolocationOverride",{latitude:-1.45,longitude:-48.49,accuracy:20});
+  await esperar("escolas",()=>js('Boolean(document.querySelector("#lista-escolas-proximas button"))'));
+  await clicar("#usar-localizacao");
+  await esperar("localização",async ()=>(await texto("#origem-status")).includes("localização do aparelho"));
+  assert.match(await texto("#escola-mais-proxima"),/Mais próxima/);
+  await clicar("#lista-escolas-proximas button");
+  await esperar("escola escolhida",()=>js('!document.querySelector("#escola-preferida").hidden'));
+  const nome = (await texto("#escola-preferida-nome")).split(" · ")[0];
+
+  await papel("triagem");
+  await acao("/api/certidao");
+  await submit();
+  await aguardarMensagem("Operação concluída");
+  await papel("escola");
+  await acao("/api/publicar");
+  await esperar("seleção da escola do encontro",()=>js('Boolean(document.querySelector("#campo-escola_id").value)'));
+  assert.equal(await js('document.querySelector("#campo-escola_id").selectedOptions[0].textContent'),nome);
+  await submit();
+  await aguardarMensagem("Operação concluída");
+  await acao("/api/sugerir");
+  await submit();
+  await aguardarMensagem("1 sugestão");
+  assert.match(await texto("#resumo"),/Probabilidade simulada/);
+
+  await papel("coordenacao");
+  await acao("/api/aprovar");
+  await submit();
+  await aguardarMensagem("O responsável legal precisa autorizar");
+  assert.equal(await temAcao("/api/agendar"),false);
+  await papel("responsavel");
+  await acao("/api/autorizar");
+  await js('document.querySelector("#campo-ativo").checked=true');
+  await submit();
+  await aguardarMensagem("Tudo pronto para marcar");
+  await clicar("#continuar-agendamento");
+  await esperar("formulário de agendamento",()=>js('Boolean(document.querySelector("#campo-horario"))'));
+  const dia = await js('document.querySelector("#campo-dia").value');
+  await set("campo-horario","14:30");
+  await js('document.querySelector("#campo-supervisor").checked=true');
+  await submit();
+  await aguardarMensagem("O encontro foi confirmado");
+  assert.equal(await texto("#titulo-operacao"),"Encontro marcado");
+  const detalhes = await texto("#resumo");
+  assert.ok(detalhes.includes(dia.split("-").reverse().join("/")));
+  assert.ok(detalhes.includes("14:30 (Brasília)"));
+  assert.ok(detalhes.includes(nome));
+  assert.match(detalhes,/Código do encontro[\da-f-]{36}/i);
+  console.log("Cadastro, consentimento, geolocalização, escola, aprovações e confirmação do agendamento verificados em",url);
+}
+
+executar().catch(erro=>{ console.error(erro); process.exitCode = 1; }).finally(()=>{
+  websocket?.close();
+  chrome.kill();
+});

@@ -1,5 +1,5 @@
 const scope = self.registration.scope;
-const chave = "rede-saber-publico-v5:" + scope;
+const chave = "rede-saber-publico-v6:" + scope;
 const arquivos = ["./","index.html","app.js","demo.js","dados-demo.json","openapi.json","tema.css",
   "manifest.webmanifest","icone-192.png","icone-512.png","entregas.html","observatorio.html","web/csv.js","escolas.js","municipios_posicoes.json"];
 const urls = new Set(arquivos.map(f=>new URL(f,scope).href));

@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Rede Saber 60+ · API do MVP",
-    "version": "1.0.0",
-    "description": "Contrato da API Python do projeto. Na versão pública estática, a demonstração executa as mesmas etapas no navegador."
+    "version": "1.1.0",
+    "description": "Contrato compartilhado pela API e pela versão estática da Plataforma de Encontros."
   },
   "paths": {
     "/api/config": {
@@ -134,6 +134,9 @@
                       "neto",
                       "cuidador"
                     ]
+                  },
+                  "aceite": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -212,6 +215,83 @@
         }
       }
     },
+    "/api/preferencia_escola": {
+      "post": {
+        "summary": "Escolher escola",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id",
+                  "escola_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  },
+                  "escola_id": {
+                    "type": "string",
+                    "description": "Código INEP da escola escolhida"
+                  },
+                  "origem_municipio": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7}$"
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90,
+                    "description": "Usada somente no cálculo da distância."
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Usada somente no cálculo da distância."
+                  },
+                  "distancia_km": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 20050,
+                    "description": "Campo legado. A API recalcula a distância e desconsidera este valor."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
     "/api/confirmar": {
       "post": {
         "summary": "Confirmar cadastro e vínculo",
@@ -228,12 +308,70 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "perfil_id"
+                  "perfil_id",
+                  "aceite"
                 ],
                 "additionalProperties": false,
                 "properties": {
                   "perfil_id": {
                     "type": "string"
+                  },
+                  "aceite": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/reativar": {
+      "post": {
+        "summary": "Reativar participação",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id",
+                  "aceite"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  },
+                  "aceite": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -516,6 +654,10 @@
                       "Manhã",
                       "Tarde"
                     ]
+                  },
+                  "escola_id": {
+                    "type": "string",
+                    "description": "Código INEP da escola escolhida"
                   }
                 }
               }
@@ -721,6 +863,7 @@
                   "par_id",
                   "local",
                   "dia",
+                  "horario",
                   "supervisor"
                 ],
                 "additionalProperties": false,
@@ -740,6 +883,11 @@
                     "type": "string",
                     "format": "date"
                   },
+                  "horario": {
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "description": "Hora de Brasília (HH:mm)."
+                  },
                   "supervisor": {
                     "type": "boolean"
                   }
@@ -750,7 +898,79 @@
         },
         "responses": {
           "200": {
-            "description": "Operação concluída"
+            "description": "Encontro marcado com os dados para confirmar ao usuário",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "status",
+                    "dia",
+                    "horario",
+                    "local",
+                    "tema",
+                    "supervisao"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "agendado"
+                      ]
+                    },
+                    "dia": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "horario": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "description": "Hora de Brasília (HH:mm)."
+                    },
+                    "local": {
+                      "type": "string",
+                      "enum": [
+                        "Biblioteca",
+                        "CRAS",
+                        "Escola"
+                      ]
+                    },
+                    "tema": {
+                      "type": "string",
+                      "enum": [
+                        "Histórias",
+                        "Leitura",
+                        "Matemática",
+                        "Ofícios"
+                      ]
+                    },
+                    "turno": {
+                      "type": "string",
+                      "enum": [
+                        "Manhã",
+                        "Tarde"
+                      ]
+                    },
+                    "escola": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "municipio": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "supervisao": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Sessão necessária"
@@ -796,67 +1016,6 @@
                   },
                   "presente": {
                     "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Operação concluída"
-          },
-          "401": {
-            "description": "Sessão necessária"
-          },
-          "403": {
-            "description": "Regra de acesso ou elegibilidade"
-          },
-          "404": {
-            "description": "Registro indisponível"
-          },
-          "409": {
-            "description": "Registro duplicado"
-          },
-          "422": {
-            "description": "Campos inválidos"
-          }
-        }
-      }
-    },
-    "/api/preferencia_escola": {
-      "post": {
-        "summary": "Escolher escola",
-        "description": "Papéis da demo: idoso.",
-        "security": [
-          {
-            "demo": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "perfil_id",
-                  "escola_id"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "perfil_id": {
-                    "type": "string"
-                  },
-                  "escola_id": {
-                    "type": "string",
-                    "description": "Código INEP da escola escolhida"
-                  },
-                  "distancia_km": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 20050,
-                    "description": "Distância em linha reta calculada no navegador"
                   }
                 }
               }

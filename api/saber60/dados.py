@@ -22,6 +22,11 @@ def ler_csv(arquivo, nome):
 
 
 @lru_cache(maxsize=1)
+def centros_municipais():
+    return json.loads((RAIZ / "web" / "municipios_posicoes.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def preparar():
     with ZipFile(RAIZ / "csv_json.zip") as arquivo:
         municipios = ler_csv(arquivo, "painel_municipios_norte.csv")
@@ -53,14 +58,24 @@ def preparar():
                           if e["TP_DEPENDENCIA"] in {"1", "2", "3"} and e["IN_INTERNET_ALUNOS"] in {"0", "0.0", "1", "1.0"})
     with (RAIZ / "dados" / "idhm_norte.csv").open(encoding="utf-8", newline="") as arquivo:
         idhm = {m["codigo_municipio"]: float(m["idhm"]) if m["idhm"] else None for m in csv.DictReader(arquivo)}
+    with (RAIZ / "dados" / "populacao_60_a_64_norte.csv").open(encoding="utf-8-sig", newline="") as arquivo:
+        grupo_60_64 = {m["codigo_municipio"]: int(m["populacao_60_a_64"]) for m in csv.DictReader(arquivo)}
     if codigos != idhm.keys():
         raise ValueError("O recorte do IDHM e o Censo têm códigos municipais diferentes.")
+    if codigos != grupo_60_64.keys():
+        raise ValueError("A faixa de 60 a 64 anos não cobre os municípios do Censo.")
     for municipio in municipios:
         codigo = municipio["codigo_municipio"]
+        populacao = int(municipio["populacao_total"])
+        idosos = int(municipio["populacao_65_mais"]) + grupo_60_64[codigo]
+        if not 0 <= idosos <= populacao:
+            raise ValueError(f"População de 60 anos ou mais fora do total para o município {codigo}.")
         municipio.update(
-            populacao_total=int(municipio["populacao_total"]),
+            populacao_total=populacao,
             populacao_65_mais=int(municipio["populacao_65_mais"]),
             pct_65_mais=float(municipio["pct_65_mais"]),
+            populacao_60_mais=idosos,
+            pct_60_mais=round(100 * idosos / populacao, 2),
             escolas_total=total[codigo],
             escolas_publicas=publicas[codigo],
             escolas_privadas=total[codigo] - publicas[codigo],

@@ -73,20 +73,20 @@
       </select>
     </label>
     <label>Ordenar tabela
-      <select id="ordem"><option value="idosos">Pessoas com 65+</option><option value="internet">Carência de internet para alunos</option><option value="idhm">Menor IDHM</option></select>
+      <select id="ordem"><option value="idosos">Pessoas com 60+</option><option value="internet">Carência de internet para alunos</option><option value="idhm">Menor IDHM</option></select>
     </label>
   </section>
 
   <section class="cards">
     <div class="card"><div class="num" id="c-mun">-</div><div class="rot">municípios</div></div>
-    <div class="card"><div class="num" id="c-idosos">-</div><div class="rot">idosos (65 anos ou mais)</div></div>
+    <div class="card"><div class="num" id="c-idosos">-</div><div class="rot">pessoas de 60 anos ou mais</div></div>
     <div class="card"><div class="num" id="c-pct">-</div><div class="rot">% de idosos</div></div>
     <div class="card"><div class="num" id="c-escolas">-</div><div class="rot">escolas em atividade</div></div>
     <div class="card"><div class="num" id="c-internet">-</div><div class="rot">escolas públicas sem internet para alunos</div></div>
     <div class="card"><div class="num" id="c-exatas">-</div><div class="rot">escolas com localização exata</div></div>
   </section>
 
-  <p class="aviso">O indicador de internet é o percentual entre escolas públicas com resposta válida no Censo Escolar 2025. Ele sinaliza carência de infraestrutura escolar. O IDHM é histórico e vem do Atlas Brasil via material de apoio. O trecho fornecido não informa seu ano. Outras fontes: Censo 2022 (IBGE), Censo Escolar 2025 (INEP) e OpenStreetMap.</p>
+  <p class="aviso">A população de 60 anos ou mais usa o Censo 2022 do <a href="https://sidra.ibge.gov.br/tabela/9514">IBGE</a>. O percentual de escolas públicas sem internet para alunos mede carência de infraestrutura entre as escolas que responderam ao Censo Escolar 2025. O IDHM municipal de referência é de 2010, do <a href="https://www.ipea.gov.br/portal/categorias/45-todas-as-noticias/noticias/3702-ipea-pnud-e-fjp-lancam-atlas-do-desenvolvimento">Atlas Brasil</a>, com valores extraídos do material de apoio. O mapa indica as posições obtidas do OpenStreetMap e as aproximadas pelo centro municipal.</p>
   <section class="mapa-wrap" id="mapaWrap">
     <canvas id="canvas" aria-label="Mapa das escolas" role="img"></canvas>
     <div id="dica"></div>
@@ -417,7 +417,7 @@ function atualizar() {
   const { uf, mun } = recorte();
   document.getElementById('painelEstado').style.display = uf ? 'flex' : 'none';
 
-  const idosos = mun.reduce((s, m) => s + (m.populacao_65_mais || 0), 0);
+  const idosos = mun.reduce((s, m) => s + (m.populacao_60_mais || 0), 0);
   const total = mun.reduce((s, m) => s + (m.populacao_total || 0), 0);
   const escolasTotal = mun.reduce((s, m) => s + (m.escolas_total || 0), 0);
   const exatas = mun.reduce((s, m) => s + (m.escolas_coord_exata || 0), 0);
@@ -437,16 +437,16 @@ function atualizar() {
   const taxaInternet = m => m.escolas_publicas_respostas_internet ? m.escolas_publicas_sem_internet_alunos / m.escolas_publicas_respostas_internet : -1;
   const criterios = {
     internet: (a, b) => taxaInternet(b) - taxaInternet(a) || b.escolas_publicas - a.escolas_publicas,
-    idhm: (a, b) => (a.idhm ?? Infinity) - (b.idhm ?? Infinity) || b.populacao_65_mais - a.populacao_65_mais,
-    idosos: (a, b) => b.populacao_65_mais - a.populacao_65_mais,
+    idhm: (a, b) => (a.idhm ?? Infinity) - (b.idhm ?? Infinity) || b.populacao_60_mais - a.populacao_60_mais,
+    idosos: (a, b) => b.populacao_60_mais - a.populacao_60_mais,
   };
   const ordenado = [...mun].sort(criterios[document.getElementById('ordem').value] || criterios.idosos);
   const corpo = ordenado.map(m => `
     <tr>
       <td>${escapar(String(m.municipio).replace(/ - [A-Z]{2}$/, ''))}</td>
       <td>${escapar(m.uf)}</td>
-      <td class="num">${fmt(m.populacao_65_mais)}</td>
-      <td class="num">${fmtPct(m.pct_65_mais)}</td>
+      <td class="num">${fmt(m.populacao_60_mais)}</td>
+      <td class="num">${fmtPct(m.pct_60_mais)}</td>
       <td class="num">${fmt(m.escolas_total)}</td>
       <td class="num">${fmt(m.escolas_publicas)}</td>
       <td class="num">${m.escolas_publicas_respostas_internet ? fmtPct(100 * m.escolas_publicas_sem_internet_alunos / m.escolas_publicas_respostas_internet) : '-'}</td>
@@ -457,8 +457,8 @@ function atualizar() {
     <table>
       <thead><tr>
         <th>Município</th><th>UF</th>
-        <th class="num">Idosos 65+</th><th class="num">% 65+</th>
-        <th class="num">Escolas</th><th class="num">Públicas</th><th class="num">Sem internet para alunos</th><th class="num">IDHM</th>
+        <th class="num">Pessoas 60+</th><th class="num">% 60+</th>
+        <th class="num">Escolas</th><th class="num">Públicas</th><th class="num">Sem internet para alunos</th><th class="num">IDHM (2010)</th>
       </tr></thead>
       <tbody>${corpo}</tbody>
     </table>` : '<div class="vazio">Nenhum município para este filtro.</div>';

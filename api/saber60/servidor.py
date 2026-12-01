@@ -5,46 +5,54 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import re
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import RLock
 from urllib.parse import parse_qs, urlsplit
 
-from .dados import RAIZ, conteudo_csv, preparar
-from .plataforma import ATORES, CPF_DEMO, LOCAIS, TEMAS, TURNOS, Plataforma, Regra, exigir
+from .dados import RAIZ, centros_municipais, conteudo_csv, preparar
+from .modelo import treinar
+from .plataforma import ATORES, CPF_DEMO, LOCAIS, TEMAS, TURNOS, Plataforma, Regra, exigir, hoje
 
 ACOES = {
     "cadastro": ("Cadastrar idoso", ("familiar", "idoso", "cras"),
-                 ("cpf", "temas", "turnos", "municipio", "distancia"), ("experiencia", "vinculo")),
+                 ("cpf", "temas", "turnos", "municipio", "distancia"), ("experiencia", "vinculo", "aceite")),
     "consultar": ("Consultar perfil", ("familiar", "idoso", "cras"), ("perfil_id",), ()),
-    "preferencia_escola": ("Escolher escola", ("idoso",), ("perfil_id", "escola_id"), ("distancia_km",)),
-    "confirmar": ("Confirmar cadastro e vínculo", ("idoso",), ("perfil_id",), ()),
+    "preferencia_escola": ("Escolher escola", ("idoso",), ("perfil_id", "escola_id"),
+                          ("origem_municipio", "latitude", "longitude", "distancia_km")),
+    "confirmar": ("Confirmar cadastro e vínculo", ("idoso",), ("perfil_id", "aceite"), ()),
+    "reativar": ("Reativar participação", ("idoso",), ("perfil_id", "aceite"), ()),
     "revogar_vinculo": ("Revogar vínculo", ("idoso",), ("perfil_id",), ()),
     "retirar": ("Retirar participação", ("idoso",), ("perfil_id",), ()),
     "saude": ("Conceder ou revogar consentimento de saúde", ("idoso",), ("perfil_id", "ativo"), ()),
     "certidao": ("Registrar certidão", ("triagem",), ("perfil_id", "status"), ()),
-    "publicar": ("Publicar pedido escolar", ("escola",), ("municipio", "tema", "turno"), ()),
+    "publicar": ("Publicar pedido escolar", ("escola",), ("municipio", "tema", "turno"), ("escola_id",)),
     "sugerir": ("Sugerir pareamentos", ("escola", "coordenacao"), ("pedido_id",), ()),
     "aprovar": ("Decidir pareamento", ("coordenacao",), ("par_id", "aprovado"), ()),
     "autorizar": ("Conceder ou revogar autorização da criança", ("responsavel",), ("pedido_id", "ativo"), ()),
-    "agendar": ("Agendar encontro supervisionado", ("coordenacao",), ("par_id", "local", "dia", "supervisor"), ()),
+    "agendar": ("Agendar encontro supervisionado", ("coordenacao",), ("par_id", "local", "dia", "horario", "supervisor"), ()),
     "presenca": ("Registrar presença", ("escola", "coordenacao"), ("encontro", "presente"), ()),
 }
 TIPOS = {
     "distancia": {"type": "number", "minimum": 0, "maximum": 50},
     "escola_id": {"type": "string", "description": "Código INEP da escola escolhida"},
     "distancia_km": {"type": "number", "minimum": 0, "maximum": 20050,
-                     "description": "Distância em linha reta calculada no navegador"},
+                     "description": "Campo legado. A API recalcula a distância e desconsidera este valor."},
+    "origem_municipio": {"type": "string", "pattern": "^[0-9]{7}$"},
+    "latitude": {"type": "number", "minimum": -90, "maximum": 90, "description": "Usada somente no cálculo da distância."},
+    "longitude": {"type": "number", "minimum": -180, "maximum": 180, "description": "Usada somente no cálculo da distância."},
     "temas": {"type": "array", "items": {"type": "string", "enum": sorted(TEMAS)}},
     "turnos": {"type": "array", "items": {"type": "string", "enum": sorted(TURNOS)}},
     "tema": {"type": "string", "enum": sorted(TEMAS)},
     "turno": {"type": "string", "enum": sorted(TURNOS)},
     "dia": {"type": "string", "format": "date"},
+    "horario": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "Hora de Brasília (HH:mm)."},
     "local": {"type": "string", "enum": sorted(LOCAIS)},
     "municipio": {"type": "string", "pattern": "^[0-9]{7}$"},
     "vinculo": {"type": "string", "enum": ["filho", "neto", "cuidador"]},
     "status": {"type": "string", "enum": ["aprovada", "pendente", "reprovada"]},
-    **{campo: {"type": "boolean"} for campo in ("ativo", "aprovado", "presente", "supervisor", "experiencia")},
+    **{campo: {"type": "boolean"} for campo in ("ativo", "aprovado", "presente", "supervisor", "experiencia", "aceite")},
 }
 PAGINAS = {
     "/": "web/index.html", "/app": "web/index.html", "/app.js": "web/app.js",
@@ -79,7 +87,21 @@ def contrato():
                 "properties": {c: TIPOS.get(c, {"type": "string"}) for c in (*obrigatorios, *opcionais)},
             }), "responses": respostas,
         }}
-    return {"openapi": "3.0.3", "info": {"title": "Rede Saber 60+ · API do MVP", "version": "1.0.0"},
+    paths["/api/agendar"]["post"]["responses"] = {**respostas, "200": {
+        "description": "Encontro marcado com os dados para confirmar ao usuário",
+        "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["id", "status", "dia", "horario", "local", "tema", "supervisao"],
+            "properties": {
+                "id": {"type": "string", "format": "uuid"}, "status": {"type": "string", "enum": ["agendado"]},
+                **{campo: TIPOS[campo] for campo in ("dia", "horario", "local", "tema", "turno")},
+                "escola": {"type": "string", "nullable": True},
+                "municipio": {"type": "string", "nullable": True},
+                "supervisao": {"type": "boolean"},
+            },
+        }}},
+    }}
+    return {"openapi": "3.0.3", "info": {"title": "Rede Saber 60+ · API do MVP", "version": "1.1.0"},
             "paths": paths, "components": {"securitySchemes": {"demo": {"type": "http", "scheme": "bearer"}}}}
 
 
@@ -93,7 +115,9 @@ def validar(dados, campo):
         "number": lambda: type(valor) in {int, float} and regra["minimum"] <= valor <= regra["maximum"],
         "array": lambda: isinstance(valor, list) and all(isinstance(x, str) and x in regra["items"]["enum"] for x in valor),
     }
-    exigir(validadores[tipo]() and ("enum" not in regra or valor in regra["enum"]),
+    exigir(validadores[tipo]() and ("enum" not in regra or valor in regra["enum"])
+           and ("pattern" not in regra or re.fullmatch(regra["pattern"], valor))
+           and (regra.get("format") != "date" or date.fromisoformat(valor).isoformat() == valor),
            f"Campo inválido: {campo}.", 422)
 
 
@@ -103,9 +127,11 @@ class Servidor(ThreadingHTTPServer):
     def __init__(self, endereco, handler):
         self.municipios, self.escolas, self.malha = preparar()
         self.escolas_por_codigo = {e["CO_ENTIDADE"]: e for e in self.escolas}
+        self.centros = centros_municipais()
         self.plataforma = Plataforma(
             {m["codigo_municipio"] for m in self.municipios},
             escolas=self.escolas_por_codigo,
+            centros=self.centros,
         )
         self.sessao = {papel: token_urlsafe(24) for papel in ATORES}
         self.lock = RLock()
@@ -147,7 +173,7 @@ class Requisicao(BaseHTTPRequestHandler):
             self.json(contrato())
         elif caminho == "/api/config":
             self.json({"papeis": list(ATORES), "cpf": CPF_DEMO, "temas": sorted(TEMAS), "turnos": sorted(TURNOS),
-                       "locais": sorted(LOCAIS), "hoje": date.today().isoformat()})
+                       "locais": sorted(LOCAIS), "hoje": hoje().isoformat(), "metricas_sinteticas": treinar()[1]})
         elif caminho == "/api/municipios":
             uf = parse_qs(url.query).get("uf", [None])[0]
             self.json([m for m in self.server.municipios if not uf or m["uf"] == uf])

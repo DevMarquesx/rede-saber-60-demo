@@ -3,7 +3,11 @@ const modoServidor = document.body.hasAttribute("data-api");
 const modoOnline = !modoServidor && new URLSearchParams(window.location.search).get("modo") === "api";
 const apiBase = modoServidor ? window.location.origin : modoOnline ? "https://rede-saber-60-api-devmarquesx.onrender.com" : "";
 const storage = "rede-saber-sessao-v2:" + (apiBase ? "api" : "navegador");
-const vazio = () => ({ token: "", papel: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "", municipio: "", escola: null, confirmacaoPendente: null });
+const vazio = () => ({
+  token:"", papel:"", perfil_id:"", pedido_id:"", par_id:"", encontro:"", municipio:"",
+  escola:null, distanciaMaxima:null, confirmacaoPendente:null, inscrito:false, retirado:false,
+  pareamentoAprovado:false, responsavelAutorizou:false,
+});
 const ses = vazio();
 try { Object.assign(ses, JSON.parse(sessionStorage.getItem(storage))); } catch { /* Estado desta página. */ }
 function guardar() {
@@ -20,6 +24,7 @@ const rotulos = {
   municipio: "Município", distancia: "Distância máxima em km", experiencia: "Já participou de atividade semelhante",
   vinculo: "Vínculo", tema: "Tema do pedido", turno: "Turno", status: "Resultado da certidão",
   ativo: "Ativar", aprovado: "Aprovar sugestão", dia: "Data", local: "Local institucional",
+  horario: "Horário de Brasília", escola_id: "Escola do encontro",
   supervisor: "Confirmo a presença de um profissional supervisor", presente: "Participante presente",
   aceite: "Confirmo a leitura da finalidade e desejo prosseguir",
 };
@@ -27,7 +32,10 @@ let config, municipios, operacoes;
 const titulos = {"/api/certidao": "Registrar certidão"};
 const rotaEscola = "/api/preferencia_escola";
 const rotaConfirmacao = "/api/confirmar";
+const rotaAgendar = "/api/agendar";
 const mapaEscolas = "mapa-escolas";
+const podeAgendar = () => ses.inscrito && ses.perfil_id && ses.par_id &&
+  ses.pareamentoAprovado && ses.responsavelAutorizou;
 
 function option(value, label = value) {
   const item = document.createElement("option");
@@ -43,10 +51,16 @@ async function api(path, payload) {
     headers["Content-Type"] = "application/json";
     if (ses.token) headers.Authorization = "Bearer " + ses.token;
   }
-  const resposta = await fetch(apiBase + path, {
-    headers,
-    ...(payload === undefined ? {} : {method:"POST",body:JSON.stringify(payload)}),
-  });
+  let resposta;
+  try {
+    resposta = await fetch(apiBase + path, {
+      headers, signal:AbortSignal.timeout(25000),
+      ...(payload === undefined ? {} : {method:"POST",body:JSON.stringify(payload)}),
+    });
+  } catch (erro) {
+    if (erro.name === "TimeoutError") throw new Error("O servidor demorou a responder. Tente novamente em instantes.");
+    throw new Error("Não foi possível acessar o servidor. Confira a conexão e tente novamente.");
+  }
   if (!(resposta.headers.get("Content-Type") || "").includes("application/json")) {
     throw new Error("A API está iniciando. Aguarde um instante e tente novamente.");
   }
@@ -113,6 +127,7 @@ function mensagem(texto, erro = false) {
   $("mensagem").dataset.erro = erro;
   $("resumo").hidden = true;
   $("continuar-idoso").hidden = true;
+  $("continuar-agendamento").hidden = true;
 }
 
 function mostrarConfirmacaoPendente() {
@@ -134,45 +149,110 @@ function mostrar(linhas) {
 }
 
 const percentual = new Intl.NumberFormat("pt-BR", {style:"percent", maximumFractionDigits:1});
+const distanciaTexto = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2});
+
+function registrarStatusPerfil(valor) {
+  ses.inscrito = valor.consentimento_programa;
+  ses.retirado = Boolean(valor.retirado);
+  ses.confirmacaoPendente = !ses.inscrito && !ses.retirado;
+  ses.municipio = valor.municipio;
+  ses.distanciaMaxima = valor.distancia_max_km;
+  ses.escola = valor.escola_preferida ?? null;
+}
+
+function abrirMapaConfirmado() {
+  atualizarSessao();
+  $("acao").value = mapaEscolas;
+  render();
+  $("cadastro-confirmado").hidden = false;
+  $("titulo-escolas").focus();
+}
+
 function apresentar(acao, valor, payload) {
   const idCampo = {cadastro:"perfil_id", publicar:"pedido_id", agendar:"encontro"}[acao];
   if (idCampo) ses[idCampo] = valor.id;
   if (acao === "cadastro") {
     ses.municipio = payload.municipio;
+    ses.distanciaMaxima = payload.distancia;
+    ses.escola = null;
+    ses.inscrito = valor.status === "ativo";
+    ses.retirado = false;
     ses.confirmacaoPendente = valor.status === "aguardando confirmação do idoso";
   }
-  if (acao === "confirmar" || acao === "retirar") ses.confirmacaoPendente = false;
+  if (["confirmar","reativar","retirar"].includes(acao)) {
+    ses.inscrito = acao !== "retirar";
+    ses.retirado = acao === "retirar";
+    ses.confirmacaoPendente = false;
+  }
   if (acao === "consultar") {
-    if (valor.municipio) ses.municipio = valor.municipio;
-    if (valor.escola_preferida) ses.escola = valor.escola_preferida;
+    registrarStatusPerfil(valor);
     if (ses.escola) {
       valor = {...valor, escola_preferida:ses.escola.nome + " · " + ses.escola.municipio};
       if (ses.escola.distancia_km != null) valor.distancia_ate_a_escola =
-        ses.escola.distancia_km.toLocaleString("pt-BR") + " km em linha reta";
+        distanciaTexto.format(ses.escola.distancia_km) + " km em linha reta";
     }
   }
-  if (acao === "publicar") ses.par_id = ses.encontro = "";
+  if (acao === "publicar") {
+    ses.par_id = ses.encontro = "";
+    ses.pareamentoAprovado = ses.responsavelAutorizou = false;
+  }
+  if (acao === "aprovar") ses.pareamentoAprovado = valor.status === "aprovado" && valor.id === ses.par_id;
+  if (acao === "autorizar") ses.responsavelAutorizou = valor.status === "autorizado" && payload.pedido_id === ses.pedido_id;
   guardar();
   if (acao === "cadastro" && ses.confirmacaoPendente) {
     mostrarConfirmacaoPendente();
     $("continuar-idoso").focus();
     return;
   }
-  if (acao === "confirmar") {
-    $("acao").value = mapaEscolas;
+  if (["confirmar","reativar","cadastro"].includes(acao) && ses.inscrito) {
+    abrirMapaConfirmado();
+    return;
+  }
+  if (acao === "retirar") {
+    atualizarSessao();
+    mensagem("Participação retirada. Para voltar, escolha Reativar participação.");
+    return;
+  }
+  if (acao === "agendar") {
+    $("titulo-operacao").textContent = "Encontro marcado";
+    $("formulario").replaceChildren();
+    mensagem("O encontro foi confirmado.");
+    mostrar([
+      ["Data", valor.dia.split("-").reverse().join("/")],
+      ["Horário", valor.horario + " (Brasília)"],
+      ["Local", [valor.escola || valor.local,valor.municipio].filter(Boolean).join(" · ")],
+      ["Atividade", valor.tema],
+      ["Supervisão", valor.supervisao ? "Confirmada" : "Pendente"],
+      ["Código do encontro", valor.id],
+    ]);
+    $("titulo-operacao").focus();
+    return;
+  }
+  if (acao === "aprovar" || acao === "autorizar") {
+    atualizarSessao();
+    $("acao").value = "/api/" + acao;
     render();
-    $("cadastro-confirmado").hidden = false;
-    $("titulo-escolas").focus();
+    const aprovado = valor.status === "aprovado" || valor.status === "autorizado";
+    const proximo = acao === "aprovar" ? "O responsável legal precisa autorizar a participação." :
+      "A coordenação precisa aprovar o pareamento.";
+    mensagem(aprovado ? (podeAgendar() ? "Tudo pronto para marcar o encontro." : proximo) :
+      (acao === "aprovar" ? "Pareamento recusado." : "Autorização retirada."));
+    $("continuar-agendamento").hidden = !podeAgendar();
     return;
   }
   if (acao === "sugerir") {
     const primeiro = valor[0];
+    const metricas = config.metricas_sinteticas;
     ses.par_id = primeiro?.id || "";
+    ses.pareamentoAprovado = primeiro?.status === "aprovado";
     guardar();
-    mensagem(valor.length ? `${valor.length} sugestão(ões) disponível(is).` : "Nenhum perfil elegível.");
+    mensagem(valor.length ? `${valor.length} sugestão(ões) disponível(is).` :
+      "Nenhum perfil elegível. Confira a certidão, a escola escolhida, o tema, o turno e a distância máxima.");
     if (primeiro) mostrar([
-      ["Pareamento", primeiro.id], ["Chance de continuidade", percentual.format(primeiro.probabilidade)],
-      ["Distância estimada", primeiro.distancia_estimada_km + " km"],
+      ["Pareamento", primeiro.id], ["Probabilidade simulada de continuidade", percentual.format(primeiro.probabilidade)],
+      ["Distância em linha reta", distanciaTexto.format(primeiro.distancia_estimada_km) + " km"],
+      ...(metricas ? [["Teste do modelo", metricas.teste + " pares sintéticos · acurácia " +
+        percentual.format(metricas.acuracia) + " · AUC " + metricas.auc.toLocaleString("pt-BR",{maximumFractionDigits:3})]] : []),
       ...Object.entries(primeiro.contribuicoes_logit).map(([nome, efeito]) => [nome + " (logit)", String(efeito)]),
     ]);
     return;
@@ -207,11 +287,12 @@ function campo(nome, spec, obrigatorio, acao) {
   const label = document.createElement("label");
   label.htmlFor = "campo-" + nome;
   label.textContent = titulo;
-  const input = document.createElement(spec.enum || nome === "municipio" ? "select" : "input");
+  const input = document.createElement(spec.enum || ["municipio","escola_id"].includes(nome) ? "select" : "input");
   input.id = label.htmlFor;
   input.name = nome;
   if (input.tagName === "SELECT") {
-    const itens = nome === "municipio" ? municipios.map(m => [m.codigo_municipio, m.municipio]) : spec.enum.map(v => [v,v]);
+    const itens = nome === "municipio" ? municipios.map(m => [m.codigo_municipio, m.rotulo]) :
+      nome === "escola_id" ? [["","Escolha uma escola"]] : spec.enum.map(v => [v,v]);
     input.append(...itens.map(item => option(...item)));
     input.value = ({municipio:"1501402", tema:"Leitura", turno:"Tarde", status:"aprovada", local:"Escola", vinculo:"filho"})[nome] || itens[0][0];
   } else if (spec.type === "boolean") {
@@ -220,17 +301,26 @@ function campo(nome, spec, obrigatorio, acao) {
     label.className = "check";
     if (nome === "ativo") label.textContent = acao === "saude" ? "Conceder consentimento de saúde" : "Autorizar a participação da criança";
     if (nome === "aceite" && acao === "confirmar") label.textContent = "Confirmo meu cadastro e autorizo o vínculo com meu responsável, se houver.";
+    if (nome === "aceite" && acao === "reativar") label.textContent = "Quero voltar a participar do programa.";
     label.prepend(input);
     wrapper.append(label);
     return wrapper;
   } else {
-    input.type = spec.format === "date" ? "date" : spec.type === "number" ? "number" : "text";
+    input.type = nome === "horario" ? "time" : spec.format === "date" ? "date" : spec.type === "number" ? "number" : "text";
     input.value = ses[nome] || ({dia:config.hoje, distancia:"10"})[nome] || "";
     if (nome === "cpf") {
       input.inputMode = "numeric";
       input.autocomplete = "off";
       input.addEventListener("input", () => formatarCpf(input));
       input.addEventListener("beforeinput", apagarSeparadorCpf);
+      const dica = document.createElement("small");
+      dica.id = "ajuda-cpf";
+      dica.className = "ajuda";
+      dica.textContent = "Para testar, digite um CPF fictício, como 000.000.001-91.";
+      input.setAttribute("aria-describedby",dica.id);
+      wrapper.append(label,input,dica);
+      input.required = obrigatorio;
+      return wrapper;
     }
     if (nome === "dia") input.min = config.hoje;
     if (spec.type === "number") {
@@ -246,13 +336,13 @@ function campo(nome, spec, obrigatorio, acao) {
 
 async function salvarEscola(escolha) {
   const perfil = ses.perfil_id;
-  let salva = escolha;
-  if (perfil && operacoes[rotaEscola]) {
-    const dados = {perfil_id:perfil,escola_id:escolha.escola_id};
-    if (escolha.distancia_km != null) dados.distancia_km = escolha.distancia_km;
-    salva = await api(rotaEscola,dados);
-    if (ses.perfil_id !== perfil) throw new Error("A sessão mudou. Abra o cadastro e escolha a escola novamente.");
-  }
+  if (!perfil || !ses.inscrito) throw new Error("Confirme o cadastro antes de escolher a escola.");
+  const {escola_id,origem_municipio,latitude,longitude} = escolha;
+  const dados = {perfil_id:perfil,escola_id};
+  if (origem_municipio) dados.origem_municipio = origem_municipio;
+  if (latitude != null && longitude != null) Object.assign(dados,{latitude,longitude});
+  const salva = await api(rotaEscola,dados);
+  if (ses.perfil_id !== perfil) throw new Error("A sessão mudou. Abra o cadastro e escolha a escola novamente.");
   ses.escola = salva;
   guardar();
   return salva;
@@ -260,20 +350,26 @@ async function salvarEscola(escolha) {
 
 function render() {
   const caminho = $("acao").value;
-  const mapaAberto = caminho === mapaEscolas && ses.papel === "idoso";
+  const mapaAberto = caminho === mapaEscolas && ses.papel === "idoso" && ses.inscrito;
   $("cadastro-confirmado").hidden = true;
   $("painel-escolas").hidden = !mapaAberto;
   $("painel-operacao").hidden = mapaAberto || !ses.papel;
   if (mapaAberto) {
     $("formulario").replaceChildren();
-    window.redeSaberEscolas.abrir({municipios,municipio:ses.municipio,escolha:ses.escola,selecionar:salvarEscola});
+    window.redeSaberEscolas.abrir({municipios,perfil:ses.perfil_id,municipio:ses.municipio,
+      distanciaMaxima:ses.distanciaMaxima,escolha:ses.escola,selecionar:salvarEscola});
     return;
   }
   const acao = caminho.split("/").pop();
   const operacao = operacoes[caminho]?.post;
   const form = $("formulario");
   form.replaceChildren();
-  if (!ses.papel || !operacao) return;
+  if (!ses.papel) return;
+  if (!operacao) {
+    $("titulo-operacao").textContent = "Comece pelo cadastro";
+    mensagem("Em Papel, escolha Pessoa idosa ou Familiar ou cuidador para fazer o cadastro.");
+    return;
+  }
   $("titulo-operacao").textContent = titulos[caminho] || operacao.summary;
   const schema = operacao.requestBody.content["application/json"].schema;
   const avisos = {
@@ -289,9 +385,14 @@ function render() {
     p.textContent = avisos[acao];
     form.append(p);
   }
-  for (const [nome, spec] of Object.entries(schema.properties)) {
+  const campos = acao === "publicar" ? ["municipio","escola_id","tema","turno"]
+    .filter(nome=>Object.hasOwn(schema.properties,nome)).map(nome=>[nome,schema.properties[nome]]) :
+    Object.entries(schema.properties);
+  const pedeAceite = (acao === "cadastro" && ses.papel === "idoso") || ["confirmar","reativar"].includes(acao);
+  for (const [nome, spec] of campos) {
     if (nome === "vinculo" && ses.papel !== "familiar") continue;
-    if (acao === "confirmar" && nome === "perfil_id" && ses.perfil_id) {
+    if (nome === "aceite" && !pedeAceite) continue;
+    if (["confirmar","reativar"].includes(acao) && nome === "perfil_id" && ses.perfil_id) {
       const perfil = document.createElement("input");
       perfil.type = "hidden";
       perfil.name = nome;
@@ -299,14 +400,39 @@ function render() {
       form.append(perfil);
       continue;
     }
-    form.append(campo(nome, spec, schema.required.includes(nome), acao));
+    form.append(campo(nome, spec, schema.required.includes(nome) || nome === "escola_id", acao));
   }
-  const pedeAceite = (acao === "cadastro" && ses.papel === "idoso") || acao === "confirmar";
-  if (pedeAceite) form.append(campo("aceite", {type:"boolean"}, true, acao));
   const enviar = document.createElement("button");
   enviar.type = "submit";
-  enviar.textContent = ({cadastro:"Enviar cadastro",confirmar:"Confirmar cadastro"})[acao] || "Executar";
+  enviar.textContent = ({cadastro:"Enviar cadastro",confirmar:"Confirmar cadastro",reativar:"Reativar participação",
+    publicar:"Publicar pedido",agendar:"Marcar encontro"})[acao] || "Executar";
   form.append(enviar);
+  if (acao === "publicar" && form.elements.escola_id) {
+    const municipio = form.elements.municipio;
+    const seletor = form.elements.escola_id;
+    municipio.value = ses.escola?.codigo_municipio || ses.municipio || municipio.value;
+    const atualizarEscolas = async () => {
+      const codigo = municipio.value;
+      enviar.disabled = true;
+      seletor.disabled = true;
+      seletor.replaceChildren(option("","Carregando escolas..."));
+      try {
+        const escolas = await window.redeSaberEscolas.listar(codigo);
+        if (!seletor.isConnected || codigo !== municipio.value) return;
+        seletor.replaceChildren(option("",escolas.length ? "Escolha uma escola" : "Nenhuma escola disponível"),
+          ...escolas.map(e=>option(e.id,e.nome)));
+        if (escolas.some(e=>e.id === ses.escola?.escola_id)) seletor.value = ses.escola.escola_id;
+        seletor.disabled = enviar.disabled = !escolas.length;
+      } catch {
+        if (seletor.isConnected && codigo === municipio.value) {
+          seletor.replaceChildren(option("","Escolas indisponíveis"));
+          mensagem("Falha ao carregar as escolas. Escolha o município novamente para tentar.",true);
+        }
+      }
+    };
+    municipio.onchange = atualizarEscolas;
+    atualizarEscolas();
+  }
   form.onsubmit = async event => {
     event.preventDefault();
     if (pedeAceite && !form.elements.aceite.checked) {
@@ -339,10 +465,6 @@ function render() {
       if (cpf) cpf.value = "";
       if (ses.papel && ses.token === tokenDaOperacao) {
         apresentar(acao, resultado, payload);
-        if (acao === "cadastro" && ses.papel === "idoso" && ses.escola && operacoes[rotaEscola]) {
-          try { await salvarEscola(ses.escola); }
-          catch { mensagem("Cadastro concluído. Abra Escolher escola para confirmar a sua escolha.",true); }
-        }
       }
     } catch (erro) {
       mensagem(erro.message, true);
@@ -362,15 +484,22 @@ function atualizarSessao() {
     $("formulario").replaceChildren();
     return;
   }
-  if (ses.papel === "idoso") $("acao").append(option(mapaEscolas,"Escolher escola"));
+  if (ses.papel === "idoso" && ses.inscrito) $("acao").append(option(mapaEscolas,"Escolher escola"));
   for (const [caminho, item] of Object.entries(operacoes)) {
     if (caminho === rotaEscola) continue;
+    if (!ses.perfil_id && caminho !== "/api/cadastro") continue;
+    if (caminho === "/api/cadastro" && ses.perfil_id && ses.papel === "idoso") continue;
+    if (caminho === rotaConfirmacao && !ses.confirmacaoPendente) continue;
+    if (caminho === "/api/reativar" && !ses.retirado) continue;
+    if (caminho === rotaAgendar && !podeAgendar()) continue;
+    if (caminho === "/api/presenca" && !ses.encontro) continue;
     const descricao = item.post?.description || "";
     if (!descricao.startsWith("Papéis da demo: ")) continue;
     const perfis = descricao.slice("Papéis da demo: ".length,-1).split(", ");
     if (perfis.includes(ses.papel)) $("acao").append(option(caminho,titulos[caminho] || item.post.summary));
   }
   if (ses.papel === "idoso" && ses.confirmacaoPendente) $("acao").value = rotaConfirmacao;
+  if (ses.papel === "idoso" && ses.retirado) $("acao").value = "/api/reativar";
   mensagem("");
   render();
   if (ses.papel !== "idoso" && ses.confirmacaoPendente && $("acao").value === "/api/cadastro") {
@@ -381,7 +510,8 @@ function atualizarSessao() {
 async function carregarDados() {
   const [dados, lista, contrato] = await Promise.all([api("/api/config"),api("/api/municipios"),api("/openapi.json")]);
   config = dados;
-  municipios = lista.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt-BR"));
+  municipios = lista.map(m=>({...m,rotulo:m.municipio.endsWith(" - "+m.uf) ?
+    m.municipio : m.municipio + " - " + m.uf})).sort((a,b)=>a.rotulo.localeCompare(b.rotulo,"pt-BR"));
   operacoes = contrato.paths;
 }
 
@@ -405,10 +535,9 @@ async function mudarPapel() {
     if (!apiBase) Object.assign(ses,window.redeSaberDemo.ids());
     ses.token = login.token;
     ses.papel = login.papel;
-    if (ses.papel === "idoso" && ses.perfil_id && ses.confirmacaoPendente === null) {
+    if (ses.papel === "idoso" && ses.perfil_id) {
       const perfil = await api("/api/consultar",{perfil_id:ses.perfil_id});
-      ses.confirmacaoPendente = perfil.consentimento_programa === false;
-      if (perfil.municipio) ses.municipio = perfil.municipio;
+      registrarStatusPerfil(perfil);
     }
     guardar();
     statusAcesso("");
@@ -441,6 +570,15 @@ function iniciar() {
     await mudarPapel();
     if ($("acao").value === rotaConfirmacao) $("titulo-operacao").focus();
   };
+  $("continuar-agendamento").onclick = async () => {
+    seletor.value = "coordenacao";
+    await mudarPapel();
+    if (podeAgendar() && ses.papel === "coordenacao") {
+      $("acao").value = rotaAgendar;
+      render();
+      $("titulo-operacao").focus();
+    }
+  };
   $("acao").onchange = () => { mensagem(""); render(); };
   mudarPapel();
 }
@@ -454,7 +592,12 @@ $("instalar").onclick = async () => {
   if (convite) await convite.prompt();
   $("instalar").hidden = true;
 };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register(modoServidor ? "/sw.js" : "./sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register(modoServidor ? "/sw.js" : "./sw.js").catch(erro => {
+    console.warn("Recurso de instalação indisponível.",erro);
+    $("instalar").hidden = true;
+  });
+}
 
 $("reiniciar").onclick = async () => {
   if (!window.confirm("Reiniciar esta sessão?")) return;

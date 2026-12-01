@@ -54,7 +54,9 @@ class ServidorOnline(Servidor):
             if len(self.cenarios) >= MAX_SESSOES:
                 self.cenarios.popitem(last=False)
             chave = token_urlsafe(18)
-            cenario = self.cenarios[chave] = Cenario(Plataforma(self.codigos, escolas=self.escolas_por_codigo))
+            cenario = self.cenarios[chave] = Cenario(
+                Plataforma(self.codigos, escolas=self.escolas_por_codigo, centros=self.centros)
+            )
         token = next((valor for valor, funcao in cenario.tokens.items() if funcao == papel), None)
         if not token:
             token = chave + "." + token_urlsafe(32)
