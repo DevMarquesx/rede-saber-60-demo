@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: rede-saber-60-api-devmarquesx
+    runtime: python
+    plan: free
+    rootDir: api
+    buildCommand: python -m compileall -q saber60
+    startCommand: python -u -m saber60.online
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: TZ
+        value: America/Sao_Paulo
