@@ -1,0 +1,836 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Rede Saber 60+ · API do MVP",
+    "version": "1.0.0",
+    "description": "Contrato da API Python do projeto. Na versão pública estática, a demonstração executa as mesmas etapas no navegador."
+  },
+  "paths": {
+    "/api/config": {
+      "get": {
+        "summary": "Configuração da demonstração",
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          }
+        }
+      }
+    },
+    "/api/login": {
+      "post": {
+        "summary": "Entrar com papel fictício",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "papel"
+                ],
+                "properties": {
+                  "papel": {
+                    "type": "string",
+                    "enum": [
+                      "idoso",
+                      "familiar",
+                      "cras",
+                      "escola",
+                      "coordenacao",
+                      "responsavel",
+                      "triagem"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/municipios": {
+      "get": {
+        "summary": "Indicadores por município",
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          }
+        }
+      }
+    },
+    "/api/cadastro": {
+      "post": {
+        "summary": "Cadastrar idoso",
+        "description": "Papéis da demo: familiar, idoso, cras.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cpf",
+                  "temas",
+                  "turnos",
+                  "municipio",
+                  "distancia"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "cpf": {
+                    "type": "string"
+                  },
+                  "temas": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Histórias",
+                        "Leitura",
+                        "Matemática",
+                        "Ofícios"
+                      ]
+                    }
+                  },
+                  "turnos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Manhã",
+                        "Tarde"
+                      ]
+                    }
+                  },
+                  "municipio": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7}$"
+                  },
+                  "distancia": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 50
+                  },
+                  "experiencia": {
+                    "type": "boolean"
+                  },
+                  "vinculo": {
+                    "type": "string",
+                    "enum": [
+                      "filho",
+                      "neto",
+                      "cuidador"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/consultar": {
+      "post": {
+        "summary": "Consultar perfil",
+        "description": "Papéis da demo: familiar, idoso, cras.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/confirmar": {
+      "post": {
+        "summary": "Confirmar cadastro e vínculo",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/revogar_vinculo": {
+      "post": {
+        "summary": "Revogar vínculo",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/retirar": {
+      "post": {
+        "summary": "Retirar participação",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/saude": {
+      "post": {
+        "summary": "Conceder ou revogar consentimento de saúde",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id",
+                  "ativo"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  },
+                  "ativo": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/certidao": {
+      "post": {
+        "summary": "Registrar certidão simulada",
+        "description": "Papéis da demo: triagem.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "aprovada",
+                      "pendente",
+                      "reprovada"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/publicar": {
+      "post": {
+        "summary": "Publicar pedido escolar",
+        "description": "Papéis da demo: escola.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "municipio",
+                  "tema",
+                  "turno"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "municipio": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7}$"
+                  },
+                  "tema": {
+                    "type": "string",
+                    "enum": [
+                      "Histórias",
+                      "Leitura",
+                      "Matemática",
+                      "Ofícios"
+                    ]
+                  },
+                  "turno": {
+                    "type": "string",
+                    "enum": [
+                      "Manhã",
+                      "Tarde"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/sugerir": {
+      "post": {
+        "summary": "Sugerir pareamentos",
+        "description": "Papéis da demo: escola, coordenacao.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pedido_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "pedido_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/aprovar": {
+      "post": {
+        "summary": "Decidir pareamento",
+        "description": "Papéis da demo: coordenacao.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "par_id",
+                  "aprovado"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "par_id": {
+                    "type": "string"
+                  },
+                  "aprovado": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/autorizar": {
+      "post": {
+        "summary": "Conceder ou revogar autorização da criança",
+        "description": "Papéis da demo: responsavel.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pedido_id",
+                  "ativo"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "pedido_id": {
+                    "type": "string"
+                  },
+                  "ativo": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/agendar": {
+      "post": {
+        "summary": "Agendar encontro supervisionado",
+        "description": "Papéis da demo: coordenacao.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "par_id",
+                  "local",
+                  "dia",
+                  "supervisor"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "par_id": {
+                    "type": "string"
+                  },
+                  "local": {
+                    "type": "string",
+                    "enum": [
+                      "Biblioteca",
+                      "CRAS",
+                      "Escola"
+                    ]
+                  },
+                  "dia": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "supervisor": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/presenca": {
+      "post": {
+        "summary": "Registrar presença",
+        "description": "Papéis da demo: escola, coordenacao.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "encontro",
+                  "presente"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "encontro": {
+                    "type": "string"
+                  },
+                  "presente": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "demo": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

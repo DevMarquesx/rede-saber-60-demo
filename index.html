@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#15483c">
+  <meta name="description" content="Protótipo acadêmico da Plataforma de Encontros Rede Saber 60+.">
+  <title>Plataforma de Encontros | Rede Saber 60+</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icone-192.png">
+  <link rel="stylesheet" href="./tema.css">
+  <script src="./demo.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="cabecalho">
+      <a class="marca" href="./">Rede Saber 60+</a>
+      <nav aria-label="Páginas do projeto"><a href="./observatorio.html">Observatório</a><a href="./entregas.html">Materiais do projeto</a></nav>
+    </div>
+  </header>
+  <main>
+    <h1>Plataforma de Encontros</h1>
+    <p class="introducao">Demonstração acadêmica com identidades fictícias. Escolha um papel para simular o cadastro e a realização de um encontro. O cenário desta aba é independente.</p>
+    <div class="grade">
+      <section class="controles" aria-labelledby="titulo-sessao">
+        <h2 id="titulo-sessao">Sessão de demonstração</h2>
+        <label for="papel">Papel</label>
+        <select id="papel"></select>
+        <label for="acao">O que você quer fazer?</label>
+        <select id="acao"></select>
+        <button id="instalar" type="button" hidden>Instalar aplicativo</button>
+        <button id="reiniciar" class="secundario" type="button">Reiniciar cenário</button>
+      </section>
+      <section class="painel" aria-labelledby="titulo-operacao">
+        <h2 id="titulo-operacao">Operação</h2>
+        <noscript>Ative o JavaScript para usar a demonstração.</noscript>
+        <form id="formulario"></form>
+        <div id="mensagem" role="status" aria-live="polite"></div>
+        <dl id="resumo" hidden></dl>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Observatório Rede Saber 60+ (Norte)</title>
+<link rel="icon" href="./icone-192.png">
+<script src="web/csv.js"></script>
+<style>
+  :root { color-scheme: light; --txt:#1f2937; --fundo:#f5f7fa; --card:#ffffff; --borda:#d9e0ea; --acento:#2f5496; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --txt:#e5e7eb; --fundo:#111827; --card:#1f2937; --borda:#374151; --acento:#8ab4f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--fundo); color:var(--txt); }
+  header { padding:16px 24px; background:var(--card); border-bottom:1px solid var(--borda); }
+  h1 { margin:0 0 4px; font-size:22px; color:var(--acento); }
+  h2 { margin:0 0 8px; font-size:16px; color:var(--acento); }
+  .aviso { font-size:13px; opacity:.8; margin:0; }
+  main { padding:16px 24px; display:grid; gap:16px; }
+  .controles { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+  .controles label { font-size:13px; display:flex; flex-direction:column; gap:4px; }
+  select, input[type=search], input[type=file] { padding:6px; border:1px solid var(--borda); border-radius:6px; background:var(--card); color:var(--txt); }
+  #painelEstado { display:none; }
+  #status { display:none; padding:10px 12px; border:1px solid #d97706; border-radius:8px; font-size:13px; background:var(--card); }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:8px; padding:12px; }
+  .card .num { font-size:22px; font-weight:bold; color:var(--acento); }
+  .card .rot { font-size:12px; opacity:.8; }
+  .mapa-wrap { position:relative; background:#eef2f7; border:1px solid var(--borda); border-radius:8px; overflow:hidden; }
+  #canvas { display:block; }
+  #dica { position:absolute; pointer-events:none; background:#1f2937; color:#fff; font-size:12px; padding:6px 8px; border-radius:6px; display:none; max-width:280px; }
+  .tabela-wrap { overflow:auto; max-height:420px; background:var(--card); border:1px solid var(--borda); border-radius:8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--borda); text-align:left; }
+  th { position:sticky; top:0; background:var(--card); }
+  td.num, th.num { text-align:right; }
+  .vazio { padding:24px; text-align:center; opacity:.7; }
+  #listaEscolas { display:none; }
+  .lista-topo { display:flex; flex-wrap:wrap; gap:12px; align-items:end; justify-content:space-between; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Observatório Rede Saber 60+ (região Norte)</h1>
+  <p class="aviso">Painel público. Indicadores territoriais e dados institucionais de escolas. <a href="./">Plataforma de Encontros</a> · <a href="./entregas.html">Materiais do projeto</a></p>
+</header>
+
+<main>
+  <div id="status"></div>
+  <div id="fallback" style="display:none">
+    <label style="font-size:13px; display:flex; flex-direction:column; gap:4px">
+      Selecione os 3 arquivos de uma vez (painel_municipios_norte.csv, escolas_norte_final.csv, estados.geojson)
+      <input type="file" id="arqTodos" multiple accept=".csv,.geojson,.json">
+    </label>
+  </div>
+
+  <section class="controles">
+    <label>UF
+      <select id="filtroUf">
+        <option value="">Todas (Norte)</option>
+        <option>RO</option><option>AC</option><option>AM</option><option>RR</option>
+        <option>PA</option><option>AP</option><option>TO</option>
+      </select>
+    </label>
+    <label id="painelEstado">Municípios mais populosos
+      <select id="filtroTop">
+        <option value="">Todos os municípios</option>
+        <option value="5">Top 5</option>
+        <option value="10">Top 10</option>
+        <option value="15">Top 15</option>
+        <option value="20">Top 20</option>
+      </select>
+    </label>
+    <label>Ordenar tabela
+      <select id="ordem"><option value="idosos">Pessoas com 65+</option><option value="internet">Carência de internet para alunos</option><option value="idhm">Menor IDHM</option></select>
+    </label>
+  </section>
+
+  <section class="cards">
+    <div class="card"><div class="num" id="c-mun">-</div><div class="rot">municípios</div></div>
+    <div class="card"><div class="num" id="c-idosos">-</div><div class="rot">idosos (65 anos ou mais)</div></div>
+    <div class="card"><div class="num" id="c-pct">-</div><div class="rot">% de idosos</div></div>
+    <div class="card"><div class="num" id="c-escolas">-</div><div class="rot">escolas em atividade</div></div>
+    <div class="card"><div class="num" id="c-internet">-</div><div class="rot">escolas públicas sem internet para alunos</div></div>
+    <div class="card"><div class="num" id="c-exatas">-</div><div class="rot">escolas com localização exata</div></div>
+  </section>
+
+  <p class="aviso">O indicador de internet é o percentual entre escolas públicas com resposta válida no Censo Escolar 2025. Ele sinaliza carência de infraestrutura escolar. O IDHM é histórico e vem do Atlas Brasil via material de apoio. O trecho fornecido não informa seu ano. Outras fontes: Censo 2022 (IBGE), Censo Escolar 2025 (INEP) e OpenStreetMap.</p>
+  <section class="mapa-wrap" id="mapaWrap">
+    <canvas id="canvas" aria-label="Mapa das escolas" role="img"></canvas>
+    <div id="dica"></div>
+  </section>
+
+  <section>
+    <div class="tabela-wrap" id="tabela">
+      <div class="vazio">Carregando indicadores...</div>
+    </div>
+  </section>
+
+  <section id="listaEscolas">
+    <div class="lista-topo">
+      <h2 id="listaTitulo">Escolas</h2>
+      <label style="font-size:13px">Buscar escola ou município
+        <input type="search" id="buscaEscola" placeholder="digite para filtrar">
+      </label>
+    </div>
+    <div class="tabela-wrap" id="tabelaEscolas"></div>
+  </section>
+</main>
+
+<script>
+const ARQ_PAINEL = 'painel_municipios_norte.csv';
+const ARQ_ESCOLAS = 'escolas_norte_final.csv';
+const ARQ_MALHA = 'estados.geojson';
+
+const ALTURA_MAPA = 600;
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const dica = document.getElementById('dica');
+const wrap = document.getElementById('mapaWrap');
+
+const NORTE = ['RO','AC','AM','RR','PA','AP','TO'];
+const UF_POR_CODIGO = {11:'RO',12:'AC',13:'AM',14:'RR',15:'PA',16:'AP',17:'TO',21:'MA',22:'PI',23:'CE',24:'RN',25:'PB',26:'PE',27:'AL',28:'SE',29:'BA',31:'MG',32:'ES',33:'RJ',35:'SP',41:'PR',42:'SC',43:'RS',50:'MS',51:'MT',52:'GO',53:'DF'};
+const SIGLAS = Object.values(UF_POR_CODIGO);
+
+let municipios = [];
+let escolasTodas = [];  // todas as escolas (lista)
+let malha = [];         // features dos estados
+let pontos = [];        // pontos desenhados, para o tooltip
+
+const fmt = n => (n === null || n === undefined || isNaN(n)) ? '-' : Number(n).toLocaleString('pt-BR');
+const fmtPct = n => (n === null || n === undefined || isNaN(n)) ? '-' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+const escapar = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+// ---------- Carga dos arquivos (mesma pasta do HTML) ----------
+async function carregarTexto(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' (HTTP ' + r.status + ')');
+  return (await r.text()).replace(/^\uFEFF/, '');
+}
+async function carregarCSV(url) {
+  const t = await carregarTexto(url);
+  return lerTabelaCSV(t);
+}
+
+async function carregarTudo() {
+  const [p, e, g] = await Promise.allSettled([
+    carregarCSV(ARQ_PAINEL),
+    carregarCSV(ARQ_ESCOLAS),
+    carregarTexto(ARQ_MALHA).then(JSON.parse)
+  ]);
+  const falhas = [];
+
+  if (p.status === 'fulfilled') municipios = p.value.filter(d => d.uf);
+  else falhas.push(ARQ_PAINEL);
+
+  if (e.status === 'fulfilled') escolasTodas = e.value.filter(d => d.SG_UF);
+  else falhas.push(ARQ_ESCOLAS);
+
+  if (g.status === 'fulfilled') {
+    malha = (g.value.features || []).map(f => ({ f, sigla: siglaDoEstado(f) })).filter(x => x.sigla);
+  } else falhas.push(ARQ_MALHA);
+
+  if (falhas.length) {
+    const st = document.getElementById('status');
+    st.style.display = 'block';
+    st.innerHTML = 'Não consegui carregar: <b>' + falhas.map(escapar).join(', ') + '</b>. ' +
+      'Recarregue a página para tentar novamente. Você também pode selecionar os três arquivos públicos manualmente.';
+    document.getElementById('fallback').style.display = 'block';
+  }
+  atualizar();
+}
+
+// ---------- Seleção manual (reserva quando fetch é bloqueado) ----------
+document.getElementById('arqTodos').addEventListener('change', async e => {
+  for (const arq of e.target.files) {
+    const nome = arq.name.toLowerCase();
+    const texto = (await arq.text()).replace(/^\uFEFF/, '');
+    try {
+      if (nome.includes('painel')) {
+        municipios = lerTabelaCSV(texto).filter(d => d.uf);
+      } else if (nome.includes('escolas')) {
+        escolasTodas = lerTabelaCSV(texto).filter(d => d.SG_UF);
+      } else if (nome.endsWith('.geojson') || nome.endsWith('.json')) {
+        malha = (JSON.parse(texto).features || []).map(f => ({ f, sigla: siglaDoEstado(f) })).filter(x => x.sigla);
+      }
+    } catch (err) {
+      alert('Erro ao ler ' + arq.name + ': ' + err.message);
+    }
+  }
+  atualizar();
+});
+
+// ---------- Filtros ----------
+document.getElementById('filtroUf').addEventListener('change', () => {
+  const uf = document.getElementById('filtroUf').value;
+  if (!uf) document.getElementById('filtroTop').value = '';
+  document.getElementById('buscaEscola').value = '';
+  atualizar();
+});
+document.getElementById('filtroTop').addEventListener('change', atualizar);
+document.getElementById('ordem').addEventListener('change', atualizar);
+document.getElementById('buscaEscola').addEventListener('input', renderListaEscolas);
+window.addEventListener('resize', desenharMapa);
+
+// Retorna o recorte atual: municípios e escolas conforme UF e top N
+function recorte() {
+  const uf = document.getElementById('filtroUf').value;
+  const top = uf ? Number(document.getElementById('filtroTop').value) || 0 : 0;
+
+  let mun = uf ? municipios.filter(m => m.uf === uf) : municipios;
+  if (top) {
+    mun = [...mun].sort((a, b) => (b.populacao_total || 0) - (a.populacao_total || 0)).slice(0, top);
+  }
+
+  let esc = uf ? escolasTodas.filter(e => e.SG_UF === uf) : escolasTodas;
+  if (top) {
+    const codigos = new Set(mun.map(m => String(m.codigo_municipio)));
+    esc = esc.filter(e => codigos.has(String(e.CO_MUNICIPIO)));
+  }
+  return { uf, top, mun, esc };
+}
+
+// Descobre a sigla do estado a partir das propriedades do GeoJSON (sigla ou código IBGE)
+function siglaDoEstado(f) {
+  const p = f.properties || {};
+  for (const k of Object.keys(p)) {
+    const v = p[k];
+    if (typeof v === 'string' && SIGLAS.includes(v.trim().toUpperCase())) return v.trim().toUpperCase();
+  }
+  for (const k of Object.keys(p)) {
+    const v = Number(p[k]);
+    if (UF_POR_CODIGO[v]) return UF_POR_CODIGO[v];
+  }
+  return null;
+}
+
+function extensaoGeo(lista) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const varrer = (c) => {
+    if (typeof c[0] === 'number') {
+      if (c[0] < minX) minX = c[0];
+      if (c[0] > maxX) maxX = c[0];
+      if (c[1] < minY) minY = c[1];
+      if (c[1] > maxY) maxY = c[1];
+    } else c.forEach(varrer);
+  };
+  lista.forEach(x => { if (x.f.geometry) varrer(x.f.geometry.coordinates); });
+  return isFinite(minX) ? { minX, maxX, minY, maxY } : null;
+}
+
+function desenharPoligonos(geom, px, py) {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  polys.forEach(anel => {
+    anel.forEach(ring => {
+      ctx.moveTo(px(ring[0][0]), py(ring[0][1]));
+      for (let i = 1; i < ring.length; i++) ctx.lineTo(px(ring[i][0]), py(ring[i][1]));
+      ctx.closePath();
+    });
+  });
+}
+
+function ajustarCanvas() {
+  const w = wrap.clientWidth;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr;
+  canvas.height = ALTURA_MAPA * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = ALTURA_MAPA + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function desenharMapa() {
+  ajustarCanvas();
+  const { uf, top, esc: escRecorte } = recorte();
+  const esc = escRecorte.filter(e => e.lat != null && e.lon != null && !isNaN(e.lat) && !isNaN(e.lon));
+  const W = wrap.clientWidth, H = ALTURA_MAPA;
+
+  ctx.fillStyle = '#eef2f7';
+  ctx.fillRect(0, 0, W, H);
+  pontos = [];
+
+  // Extensão: o estado escolhido (ou o Norte, ou o Brasil inteiro se houver malha)
+  const alvoMalha = uf ? malha.filter(x => x.sigla === uf) : malha.filter(x => NORTE.includes(x.sigla));
+  const limitesMalha = alvoMalha.length ? extensaoGeo(alvoMalha) : null;
+  const limitesPontos = esc.length ? extensaoGeo(esc.map(e => ({ f: { geometry: { coordinates: [e.lon, e.lat] } } }))) : null;
+  let base = null;
+  if (!uf && malha.length) base = extensaoGeo(malha);
+  else if (limitesMalha) base = limitesMalha;
+  if (base && limitesPontos) base = {
+    minX: Math.min(base.minX, limitesPontos.minX), maxX: Math.max(base.maxX, limitesPontos.maxX),
+    minY: Math.min(base.minY, limitesPontos.minY), maxY: Math.max(base.maxY, limitesPontos.maxY) };
+  else if (!base) base = limitesPontos;
+
+  if (!base) {
+    ctx.fillStyle = '#555';
+    ctx.font = '14px Arial';
+    ctx.fillText('Sem dados para o mapa. Verifique o carregamento dos arquivos.', 20, 30);
+    return;
+  }
+
+  const margem = 30, rodape = 60;
+  const areaW = W - 2 * margem, areaH = H - 2 * margem - rodape;
+  const largura = (base.maxX - base.minX) || 1, altura = (base.maxY - base.minY) || 1;
+  const escala = Math.min(areaW / largura, areaH / altura);
+  const offX = margem + (areaW - largura * escala) / 2;
+  const offY = margem + (areaH - altura * escala) / 2;
+  const px = lon => offX + (lon - base.minX) * escala;
+  const py = lat => offY + (base.maxY - lat) * escala;
+
+  // Contorno dos estados
+  if (malha.length) {
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    malha.filter(x => !NORTE.includes(x.sigla) && x.sigla !== uf).forEach(x => { if (x.f.geometry) desenharPoligonos(x.f.geometry, px, py); });
+    ctx.fillStyle = '#f8fafc'; ctx.fill('evenodd');
+    ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 0.8; ctx.stroke();
+
+    const destaque = uf ? [uf] : NORTE;
+    ctx.beginPath();
+    malha.filter(x => destaque.includes(x.sigla)).forEach(x => { if (x.f.geometry) desenharPoligonos(x.f.geometry, px, py); });
+    ctx.fillStyle = '#dbeafe'; ctx.fill('evenodd');
+    ctx.strokeStyle = '#2f5496'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+
+  if (!esc.length) return;
+
+  // Pontos: aproximadas primeiro (cinza), exatas por cima (azul)
+  const aprox = esc.filter(e => e.precisao !== 'exata_osm');
+  const exatas = esc.filter(e => e.precisao === 'exata_osm');
+
+  ctx.fillStyle = 'rgba(127,127,127,0.35)';
+  aprox.forEach(e => {
+    const x = px(e.lon), y = py(e.lat);
+    ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+    pontos.push({ x, y, e });
+  });
+  ctx.fillStyle = 'rgba(47,84,150,0.9)';
+  exatas.forEach(e => {
+    const x = px(e.lon), y = py(e.lat);
+    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    pontos.push({ x, y, e });
+  });
+
+  // Título e legenda
+  ctx.fillStyle = '#1f2937';
+  ctx.font = 'bold 14px Arial';
+  const sufixo = top ? ` - ${top} municípios mais populosos` : '';
+  ctx.fillText(`Escolas em atividade: ${uf || 'região Norte'}${sufixo} (${fmt(esc.length)})`, margem, 20);
+
+  ctx.font = '12px Arial';
+  const y0 = H - rodape + 14;
+  ctx.fillStyle = 'rgba(127,127,127,0.8)';
+  ctx.beginPath(); ctx.arc(margem + 6, y0, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1f2937';
+  ctx.fillText(`aproximada, centro do município (${fmt(aprox.length)})`, margem + 18, y0 + 4);
+  ctx.fillStyle = 'rgba(47,84,150,0.9)';
+  ctx.beginPath(); ctx.arc(margem + 6, y0 + 22, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1f2937';
+  ctx.fillText(`localização exata, OSM (${fmt(exatas.length)})`, margem + 18, y0 + 26);
+}
+
+canvas.addEventListener('mousemove', ev => {
+  const r = canvas.getBoundingClientRect();
+  const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  let melhor = null, menor = 36;
+  for (const p of pontos) {
+    const d = (p.x - mx) ** 2 + (p.y - my) ** 2;
+    if (d < menor) { menor = d; melhor = p; }
+  }
+  if (melhor) {
+    const e = melhor.e;
+    dica.innerHTML = `<b>${escapar(e.NO_ENTIDADE)}</b><br>${escapar(e.NO_MUNICIPIO)} (${escapar(e.SG_UF)})<br>${e.precisao === 'exata_osm' ? 'localização exata' : 'localização aproximada'}`;
+    dica.style.display = 'block';
+    dica.style.left = (mx + 12) + 'px';
+    dica.style.top = (my + 12) + 'px';
+  } else {
+    dica.style.display = 'none';
+  }
+});
+canvas.addEventListener('mouseleave', () => { dica.style.display = 'none'; });
+
+// ---------- Lista de escolas (só com estado selecionado) ----------
+function renderListaEscolas() {
+  const { uf, top, esc } = recorte();
+  const secao = document.getElementById('listaEscolas');
+  secao.style.display = uf ? 'block' : 'none';
+  if (!uf) return;
+
+  const busca = norm(document.getElementById('buscaEscola').value);
+  const lista = esc
+    .filter(e => !busca || norm(e.NO_ENTIDADE).includes(busca) || norm(e.NO_MUNICIPIO).includes(busca))
+    .sort((a, b) => String(a.NO_MUNICIPIO).localeCompare(String(b.NO_MUNICIPIO), 'pt-BR') ||
+                    String(a.NO_ENTIDADE).localeCompare(String(b.NO_ENTIDADE), 'pt-BR'));
+
+  const sufixo = top ? ` (${top} municípios mais populosos)` : '';
+  document.getElementById('listaTitulo').textContent = `Escolas em ${uf}${sufixo}: ${fmt(lista.length)}`;
+
+  const corpo = lista.map(e => `
+    <tr>
+      <td>${escapar(e.NO_ENTIDADE)}</td>
+      <td>${escapar(e.NO_MUNICIPIO)}</td>
+      <td>${e.precisao === 'exata_osm' ? 'exata' : 'aproximada'}</td>
+    </tr>`).join('');
+
+  document.getElementById('tabelaEscolas').innerHTML = lista.length ? `
+    <table>
+      <thead><tr><th>Escola</th><th>Município</th><th>Localização</th></tr></thead>
+      <tbody>${corpo}</tbody>
+    </table>` : '<div class="vazio">Nenhuma escola encontrada.</div>';
+}
+
+// ---------- Atualização geral ----------
+function atualizar() {
+  const { uf, mun } = recorte();
+  document.getElementById('painelEstado').style.display = uf ? 'flex' : 'none';
+
+  const idosos = mun.reduce((s, m) => s + (m.populacao_65_mais || 0), 0);
+  const total = mun.reduce((s, m) => s + (m.populacao_total || 0), 0);
+  const escolasTotal = mun.reduce((s, m) => s + (m.escolas_total || 0), 0);
+  const exatas = mun.reduce((s, m) => s + (m.escolas_coord_exata || 0), 0);
+
+  document.getElementById('c-mun').textContent = fmt(mun.length);
+  document.getElementById('c-idosos').textContent = fmt(idosos);
+  document.getElementById('c-pct').textContent = total ? fmtPct(idosos / total * 100) : '-';
+  document.getElementById('c-escolas').textContent = fmt(escolasTotal);
+  document.getElementById('c-exatas').textContent = fmt(exatas);
+  const semInternet = mun.reduce((s, m) => s + (m.escolas_publicas_sem_internet_alunos || 0), 0);
+  const respostas = mun.reduce((s, m) => s + (m.escolas_publicas_respostas_internet || 0), 0);
+  document.getElementById('c-internet').textContent = respostas ? fmtPct(100 * semInternet / respostas) : '-';
+
+  desenharMapa();
+  renderListaEscolas();
+
+  const taxaInternet = m => m.escolas_publicas_respostas_internet ? m.escolas_publicas_sem_internet_alunos / m.escolas_publicas_respostas_internet : -1;
+  const criterios = {
+    internet: (a, b) => taxaInternet(b) - taxaInternet(a) || b.escolas_publicas - a.escolas_publicas,
+    idhm: (a, b) => (a.idhm ?? Infinity) - (b.idhm ?? Infinity) || b.populacao_65_mais - a.populacao_65_mais,
+    idosos: (a, b) => b.populacao_65_mais - a.populacao_65_mais,
+  };
+  const ordenado = [...mun].sort(criterios[document.getElementById('ordem').value] || criterios.idosos);
+  const corpo = ordenado.map(m => `
+    <tr>
+      <td>${escapar(String(m.municipio).replace(/ - [A-Z]{2}$/, ''))}</td>
+      <td>${escapar(m.uf)}</td>
+      <td class="num">${fmt(m.populacao_65_mais)}</td>
+      <td class="num">${fmtPct(m.pct_65_mais)}</td>
+      <td class="num">${fmt(m.escolas_total)}</td>
+      <td class="num">${fmt(m.escolas_publicas)}</td>
+      <td class="num">${m.escolas_publicas_respostas_internet ? fmtPct(100 * m.escolas_publicas_sem_internet_alunos / m.escolas_publicas_respostas_internet) : '-'}</td>
+      <td class="num">${m.idhm == null ? '-' : m.idhm.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})}</td>
+    </tr>`).join('');
+
+  document.getElementById('tabela').innerHTML = mun.length ? `
+    <table>
+      <thead><tr>
+        <th>Município</th><th>UF</th>
+        <th class="num">Idosos 65+</th><th class="num">% 65+</th>
+        <th class="num">Escolas</th><th class="num">Públicas</th><th class="num">Sem internet para alunos</th><th class="num">IDHM</th>
+      </tr></thead>
+      <tbody>${corpo}</tbody>
+    </table>` : '<div class="vazio">Nenhum município para este filtro.</div>';
+}
+
+desenharMapa();
+carregarTudo();
+</script>
+</body>
+</html>
