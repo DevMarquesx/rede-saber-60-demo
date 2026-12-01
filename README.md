@@ -2,7 +2,7 @@
 
 [Abrir a Plataforma de Encontros](https://rede-saber-60-api-devmarquesx.onrender.com/)
 
-Selecione o papel para abrir as operações. O campo de CPF aparece vazio no cadastro. O navegador verifica os dígitos e envia somente o identificador fictício ao servidor.
+Use **Criar cadastro** na tela de entrada e informe o nome, o CPF e uma senha. O nome identifica a pessoa na interface. Em outra visita, use **Entrar na minha conta** com o mesmo CPF e a mesma senha. O cadastro também pode ser iniciado pelo familiar. Nesse caso, a pessoa idosa entra para confirmar sua participação antes de escolher a escola.
 
 O painel usa extrações abertas da região Norte. A Plataforma de Encontros usa uma API HTTP hospedada no Render, com identidades fictícias e cenários isolados por sessão.
 
@@ -22,7 +22,9 @@ O arquivo `render.yaml` configura um único serviço web no plano **Free**, com 
 
 [Implantar a API no Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FDevMarquesx%2Frede-saber-60-demo)
 
-Os registros do exercício são fictícios, isolados por sessão e mantidos em memória. Reinicializações do serviço reiniciam os cenários.
+No Render, configure `SABER60_DATABASE_URL` com a conexão PostgreSQL do Neon e `SABER60_SEGREDO` com uma chave aleatória de pelo menos 32 caracteres. O comando de build do serviço é `pip install -r requirements.txt && python -m compileall -q saber60`. Mantenha a mesma chave entre publicações para que os CPFs cadastrados continuem localizáveis.
+
+O banco guarda um identificador derivado do CPF, um hash da senha e o progresso do cadastro. Uma reinicialização encerra a sessão. A pessoa entra novamente para retomar o cadastro. Na execução local, os arquivos SQLite e a chave são gerados no diretório de execução.
 
 ## Validação
 

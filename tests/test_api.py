@@ -1,10 +1,13 @@
 from datetime import timedelta
 from http.client import HTTPConnection
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
 
 from api.saber60.online import ServidorOnline
+from api.saber60.contas import RepositorioContas, chave_cpf
 from api.saber60.plataforma import CPF_DEMO, hoje
 
 
@@ -45,14 +48,16 @@ class FluxoAPI(unittest.TestCase):
                    and e["precisao"] == "exata_osm"]
         preferida, outra = escolas[:2]
         escola_id = preferida["CO_ENTIDADE"]
-        dados_cadastro = {"cpf": CPF_DEMO, "temas": ["Leitura"], "turnos": ["Tarde"],
+        dados_cadastro = {"cpf": CPF_DEMO, "nome": "Maria de Teste", "senha": "Senha de teste 60",
+                          "temas": ["Leitura"], "turnos": ["Tarde"],
                           "municipio": municipio, "distancia": 10}
         familiar = self.login("familiar")
-        idoso = self.login("idoso", familiar)
-        self.requisicao("/api/cadastro", dados_cadastro, idoso, 422)
+        self.requisicao("/api/login", {"papel": "idoso"}, familiar, 401)
+        self.requisicao("/api/cadastro_idoso", dados_cadastro, status=422)
         perfil_id = self.requisicao("/api/cadastro", dados_cadastro, familiar)["id"]
+        idoso = self.requisicao("/api/entrar", {"cpf": CPF_DEMO, "senha": dados_cadastro["senha"]})["token"]
         perfil = {"perfil_id": perfil_id}
-        self.requisicao("/api/consultar", perfil, self.login("idoso"), 404)
+        self.requisicao("/api/consultar", perfil, self.login("cras"), 404)
         self.requisicao("/api/consultar", perfil, familiar, 403)
         self.requisicao("/api/confirmar", perfil, idoso, 422)
         self.requisicao("/api/confirmar", {**perfil, "aceite": False}, idoso, 422)
@@ -107,3 +112,52 @@ class FluxoAPI(unittest.TestCase):
         for m in municipios:
             self.assertLessEqual(m["populacao_65_mais"], m["populacao_60_mais"])
             self.assertAlmostEqual(m["pct_60_mais"], m["populacao_60_mais"] / m["populacao_total"] * 100, places=2)
+
+    def test_login_depois_de_reiniciar_o_servidor(self):
+        cpf = "000.000.002-72"
+        senha = "Senha fictícia do teste"
+        segredo = b"chave local usada apenas nos testes"
+        cadastro = {"cpf": cpf, "senha": senha, "nome": "  Ana  de Teste ", "temas": ["Leitura"],
+                    "turnos": ["Tarde"], "municipio": "1501402", "distancia": 10, "aceite": True}
+        with TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "contas.sqlite3"
+            self.servidor = ServidorOnline(("127.0.0.1", 0), RepositorioContas(caminho), segredo)
+            thread = Thread(target=self.servidor.serve_forever, daemon=True)
+            thread.start()
+            try:
+                entrada = self.requisicao("/api/cadastro_idoso", cadastro)
+                perfil_id = entrada["perfil_id"]
+                token = entrada["token"]
+                escola = next(e for e in self.servidor.escolas if e["CO_MUNICIPIO"] == cadastro["municipio"]
+                              and e["precisao"] == "exata_osm")
+                escola_id = escola["CO_ENTIDADE"]
+                self.requisicao("/api/preferencia_escola", {"perfil_id": perfil_id, "escola_id": escola_id,
+                                 "latitude": float(escola["lat"]), "longitude": float(escola["lon"])}, token)
+                self.requisicao("/api/cadastro_idoso", cadastro, status=409)
+                conta = self.servidor.contas.buscar(chave_cpf(cpf, segredo))
+                self.assertNotIn(senha, conta.credencial)
+                self.assertNotIn(cpf, conta.estado)
+                self.assertNotIn(senha, conta.estado)
+                self.requisicao("/api/sair", {}, token)
+                self.requisicao("/api/consultar", {"perfil_id": perfil_id}, token, 401)
+            finally:
+                self.servidor.shutdown()
+                self.servidor.server_close()
+                thread.join()
+
+            self.servidor = ServidorOnline(("127.0.0.1", 0), RepositorioContas(caminho), segredo)
+            thread = Thread(target=self.servidor.serve_forever, daemon=True)
+            thread.start()
+            try:
+                self.requisicao("/api/entrar", {"cpf": cpf, "senha": "senha errada"}, status=401)
+                login = self.requisicao("/api/entrar", {"cpf": cpf, "senha": senha})
+                self.assertEqual(login["nome"], "Ana de Teste")
+                self.assertEqual(login["perfil_id"], perfil_id)
+                perfil = self.requisicao("/api/consultar", {"perfil_id": perfil_id}, login["token"])
+                self.assertTrue(perfil["consentimento_programa"])
+                self.assertEqual(perfil["escola_preferida"]["escola_id"], escola_id)
+                self.assertNotIn("nome", perfil)
+            finally:
+                self.servidor.shutdown()
+                self.servidor.server_close()
+                thread.join()

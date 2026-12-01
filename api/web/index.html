@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/tema.css">
   <script src="/web/csv.js" defer></script>
   <script src="/escolas.js?v=5" defer></script>
-  <script src="/app.js?v=7" defer></script>
+  <script src="/app.js?v=8" defer></script>
 </head>
 <body>
   <header>
@@ -22,10 +22,15 @@
   </header>
   <main>
     <h1>Plataforma de Encontros</h1>
-    <p class="introducao">Selecione seu papel para fazer um cadastro ou acompanhar um encontro.</p>
+    <p class="introducao">Entre na sua conta, crie um cadastro ou selecione seu papel no projeto.</p>
     <div class="grade">
       <section class="controles" aria-labelledby="titulo-sessao">
         <h2 id="titulo-sessao">Acesso</h2>
+        <p id="identificacao-idoso" tabindex="-1" hidden></p>
+        <div class="atalhos-acesso">
+          <button class="secundario" id="abrir-entrada" type="button">Entrar com CPF e senha</button>
+          <button class="secundario" id="abrir-cadastro-idoso" type="button">Criar meu cadastro</button>
+        </div>
         <label for="papel">Papel</label>
         <select id="papel" disabled></select>
         <div id="acesso-status" role="status" aria-live="polite"></div>
@@ -34,8 +39,22 @@
           <label for="acao">O que você quer fazer?</label>
           <select id="acao"></select>
           <button id="reiniciar" class="secundario" type="button">Reiniciar sessão</button>
+          <button id="sair-conta" class="secundario" type="button" hidden>Sair da conta</button>
         </div>
         <button id="instalar" type="button" hidden>Instalar aplicativo</button>
+      </section>
+      <section class="painel" id="painel-entrada" aria-labelledby="titulo-entrada" hidden>
+        <h2 id="titulo-entrada" tabindex="-1">Entrar na minha conta</h2>
+        <form id="form-entrada">
+          <label for="entrada-cpf">CPF</label>
+          <input id="entrada-cpf" name="cpf" type="text" inputmode="numeric" autocomplete="username" maxlength="14" required>
+          <label for="entrada-senha">Senha</label>
+          <input id="entrada-senha" name="senha" type="password" autocomplete="current-password" maxlength="128" required>
+          <label class="check"><input type="checkbox" id="mostrar-senha"> Mostrar senha</label>
+          <p id="erro-entrada" role="alert"></p>
+          <button id="enviar-entrada" type="submit">Entrar</button>
+          <button class="secundario" id="entrada-cadastro" type="button">Criar cadastro</button>
+        </form>
       </section>
       <section class="painel" id="painel-operacao" aria-labelledby="titulo-operacao" hidden>
         <h2 id="titulo-operacao" tabindex="-1">Operação</h2>
@@ -43,7 +62,7 @@
         <form id="formulario"></form>
         <div id="mensagem" role="status" aria-live="polite"></div>
         <dl id="resumo" hidden></dl>
-        <button id="continuar-idoso" type="button" hidden>Abrir confirmação do idoso</button>
+        <button id="continuar-idoso" type="button" hidden>Pessoa idosa, entre para confirmar</button>
         <button id="continuar-agendamento" type="button" hidden>Abrir tela de agendamento</button>
       </section>
       <section class="painel" id="painel-escola-confirmacao" aria-labelledby="titulo-escola-confirmacao" hidden>

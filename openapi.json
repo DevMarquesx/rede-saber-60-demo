@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Rede Saber 60+ · API do MVP",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Contrato HTTP da Plataforma de Encontros."
   },
   "paths": {
@@ -18,7 +18,7 @@
     },
     "/api/login": {
       "post": {
-        "summary": "Entrar com papel fictício",
+        "summary": "Acessar um papel do cenário",
         "requestBody": {
           "required": true,
           "content": {
@@ -53,7 +53,8 @@
           "422": {
             "description": "Campos inválidos"
           }
-        }
+        },
+        "description": "O papel de pessoa idosa exige um token emitido após entrar na conta."
       }
     },
     "/api/municipios": {
@@ -69,7 +70,7 @@
     "/api/cadastro": {
       "post": {
         "summary": "Cadastrar idoso",
-        "description": "Papéis da demo: familiar, idoso, cras.",
+        "description": "Papéis da demo: familiar, cras.",
         "security": [
           {
             "demo": []
@@ -82,7 +83,9 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "nome",
                   "cpf",
+                  "senha",
                   "temas",
                   "turnos",
                   "municipio",
@@ -90,8 +93,19 @@
                 ],
                 "additionalProperties": false,
                 "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
                   "cpf": {
                     "type": "string"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "writeOnly": true
                   },
                   "temas": {
                     "type": "array",
@@ -1040,6 +1054,201 @@
           },
           "422": {
             "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/cadastro_idoso": {
+      "post": {
+        "summary": "Criar cadastro da pessoa idosa",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nome",
+                  "cpf",
+                  "senha",
+                  "temas",
+                  "turnos",
+                  "municipio",
+                  "distancia",
+                  "aceite"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "cpf": {
+                    "type": "string"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "writeOnly": true
+                  },
+                  "temas": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Histórias",
+                        "Leitura",
+                        "Matemática",
+                        "Ofícios"
+                      ]
+                    }
+                  },
+                  "turnos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Manhã",
+                        "Tarde"
+                      ]
+                    }
+                  },
+                  "municipio": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7}$"
+                  },
+                  "distancia": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 50
+                  },
+                  "experiencia": {
+                    "type": "boolean"
+                  },
+                  "vinculo": {
+                    "type": "string",
+                    "enum": [
+                      "filho",
+                      "neto",
+                      "cuidador"
+                    ]
+                  },
+                  "aceite": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acesso autorizado"
+          },
+          "401": {
+            "description": "Credenciais inválidas"
+          },
+          "409": {
+            "description": "Cadastro já existe"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          }
+        }
+      }
+    },
+    "/api/entrar": {
+      "post": {
+        "summary": "Entrar com CPF e senha",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cpf",
+                  "senha"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "cpf": {
+                    "type": "string"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acesso autorizado"
+          },
+          "401": {
+            "description": "Credenciais inválidas"
+          },
+          "409": {
+            "description": "Cadastro já existe"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          }
+        }
+      }
+    },
+    "/api/sair": {
+      "post": {
+        "summary": "Encerrar o acesso",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acesso encerrado"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Verificar disponibilidade",
+        "responses": {
+          "200": {
+            "description": "API disponível"
+          }
+        }
+      }
+    },
+    "/api/reiniciar": {
+      "post": {
+        "summary": "Reiniciar o cenário atual",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cenário descartado"
+          },
+          "401": {
+            "description": "Sessão necessária"
           }
         }
       }

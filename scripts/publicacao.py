@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from api.saber60.dados import conteudo_csv, preparar
-from api.saber60.servidor import contrato
+from api.saber60.online import contrato_online
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -25,7 +25,7 @@ def arquivos_publicados():
     yield "painel_municipios_norte.csv", conteudo_csv(municipios).encode()
     yield "escolas_norte_final.csv", conteudo_csv(escolas).encode()
 
-    spec = contrato()
+    spec = contrato_online()
     spec["info"]["description"] = "Contrato HTTP da Plataforma de Encontros."
     yield "openapi.json", (json.dumps(spec, ensure_ascii=False, indent=2) + "\n").encode()
 

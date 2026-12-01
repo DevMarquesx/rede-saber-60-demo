@@ -79,6 +79,7 @@ class Plataforma:
     segredo: bytes = field(default_factory=lambda: token_bytes(32))
     escolas: dict = field(default_factory=dict)
     centros: dict = field(default_factory=dict)
+    contas_externas: bool = False
 
     def __post_init__(self):
         self.pesos, self.metricas = treinar()
@@ -93,7 +94,7 @@ class Plataforma:
     def cadastrar(self, ator, cpf, temas, turnos, municipio, distancia, experiencia=False, vinculo="filho", aceite=None):
         exigir(ator in {"familiar", "idoso", "cras"}, "Papel sem permissão de cadastro.")
         exigir(cpf_valido(cpf), "CPF de demonstração inválido.", 422)
-        exigir(re.sub(r"\D", "", cpf) == re.sub(r"\D", "", CPF_DEMO),
+        exigir(self.contas_externas or re.sub(r"\D", "", cpf) == re.sub(r"\D", "", CPF_DEMO),
                "Use o CPF sintético fornecido para a demonstração.", 422)
         exigir(municipio in self.municipios, "Município fora do recorte.", 422)
         exigir(bool(temas) and set(temas) <= TEMAS and bool(turnos) and set(turnos) <= TURNOS,

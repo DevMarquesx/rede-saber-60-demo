@@ -28,6 +28,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 #mensagem[data-erro="true"]{color:#932d24;font-weight:650}
 #confirmacao-escola-erro:empty{display:none}
 #confirmacao-escola-erro{color:#932d24;font-weight:650}
+#erro-entrada:empty{display:none}
+#erro-entrada{color:#932d24;font-weight:650;margin-top:.5rem}
+.atalhos-acesso{display:grid;gap:.45rem;margin-bottom:1rem}
+.atalhos-acesso button{width:100%;margin:0;text-align:left}
+#identificacao-idoso{font-weight:650;margin-bottom:.75rem;overflow-wrap:anywhere}
 dl{margin:.55rem 0 0;display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2fr);gap:.35rem .7rem;overflow-wrap:anywhere}
 dt{color:var(--suave);font-weight:650}
 dd{margin:0}

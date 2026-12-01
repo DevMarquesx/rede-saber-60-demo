@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const storage = "rede-saber-sessao-v2:api";
 const vazio = () => ({
-  token:"", papel:"", perfil_id:"", pedido_id:"", par_id:"", encontro:"", municipio:"",
+  token:"", tokenIdoso:"", nome:"", papel:"", perfil_id:"", pedido_id:"", par_id:"", encontro:"", municipio:"",
   escola:null, distanciaMaxima:null, confirmacaoPendente:null, inscrito:false, retirado:false,
   pareamentoAprovado:false, responsavelAutorizou:false,
 });
@@ -17,6 +17,7 @@ const papeis = {
 const rotulos = {
   perfil_id: "Identificador do perfil", pedido_id: "Identificador do pedido",
   par_id: "Identificador do pareamento", encontro: "Identificador do encontro",
+  nome: "Nome da pessoa idosa", senha: "Senha de acesso",
   cpf: "CPF da pessoa a cadastrar", temas: "Saberes", turnos: "Turnos disponíveis",
   municipio: "Município", distancia: "Distância máxima em km", experiencia: "Já participou de atividade semelhante",
   vinculo: "Vínculo", tema: "Tema do pedido", turno: "Turno", status: "Resultado da certidão",
@@ -30,9 +31,11 @@ const titulos = {"/api/certidao": "Registrar certidão"};
 const rotaEscola = "/api/preferencia_escola";
 const rotaConfirmacao = "/api/confirmar";
 const rotaAgendar = "/api/agendar";
+const rotaCadastroIdoso = "/api/cadastro_idoso";
 const mapaEscolas = "mapa-escolas";
 const telaEscola = "escola-escolhida";
 let escolaPendente = null;
+let modoAcesso = "";
 const podeAgendar = () => ses.inscrito && ses.perfil_id && ses.par_id &&
   ses.pareamentoAprovado && ses.responsavelAutorizou;
 
@@ -43,11 +46,11 @@ function option(value, label = value) {
   return item;
 }
 
-async function api(path, payload) {
+async function api(path, payload, token = ses.token) {
   const headers = {Accept: "application/json"};
   if (payload !== undefined) {
     headers["Content-Type"] = "application/json";
-    if (ses.token) headers.Authorization = "Bearer " + ses.token;
+    if (token) headers.Authorization = "Bearer " + token;
   }
   let resposta;
   try {
@@ -63,12 +66,14 @@ async function api(path, payload) {
     throw new Error("A API está iniciando. Aguarde um instante e tente novamente.");
   }
   const dados = await resposta.json();
-  if (resposta.status === 401 && path !== "/api/login") {
+  if (resposta.status === 401 && !["/api/login","/api/entrar"].includes(path) && token === ses.token) {
+    const pessoaIdosa = ses.papel === "idoso";
     escolaPendente = null;
     Object.assign(ses,vazio());
     guardar();
-    atualizarSessao();
-    statusAcesso("Sua sessão expirou. Selecione um papel para continuar.",true);
+    abrirEntrada(false);
+    statusAcesso(pessoaIdosa ? "Sua sessão expirou. Entre com CPF e senha novamente." :
+      "Sua sessão expirou. Entre na sua conta ou selecione um papel.",true);
     $("tentar").hidden = false;
   }
   if (!resposta.ok) throw new Error(dados.erro || "A operação falhou.");
@@ -78,6 +83,46 @@ async function api(path, payload) {
 function statusAcesso(texto, erro = false) {
   $("acesso-status").textContent = texto;
   $("acesso-status").dataset.erro = erro;
+}
+
+function abrirEntrada(focar = true) {
+  modoAcesso = "entrar";
+  escolaPendente = null;
+  $("papel").value = "";
+  $("erro-entrada").textContent = "";
+  $("entrada-senha").value = "";
+  statusAcesso("");
+  atualizarSessao();
+  if (focar) $("titulo-entrada").focus();
+}
+
+async function abrirCadastroIdoso() {
+  abrirEntrada(false);
+  statusAcesso("Carregando cadastro...");
+  try {
+    if (!operacoes) await carregarDados();
+    modoAcesso = "cadastro";
+    statusAcesso("");
+    atualizarSessao();
+    $("titulo-operacao").focus();
+  } catch (erro) {
+    statusAcesso(erro.message,true);
+  }
+}
+
+async function registrarEntrada(login) {
+  const perfil = await api("/api/consultar",{perfil_id:login.perfil_id},login.token);
+  Object.assign(ses,vazio(),{
+    token:login.token,tokenIdoso:login.token,papel:"idoso",nome:login.nome,perfil_id:login.perfil_id,
+    pedido_id:login.pedido_id,par_id:login.par_id,encontro:login.encontro,
+    pareamentoAprovado:login.pareamento_aprovado,responsavelAutorizou:login.responsavel_autorizou,
+  });
+  registrarStatusPerfil(perfil);
+  modoAcesso = "";
+  $("papel").value = "idoso";
+  guardar();
+  statusAcesso("");
+  atualizarSessao();
 }
 
 function formatarCpf(campo) {
@@ -306,7 +351,23 @@ function campo(nome, spec, obrigatorio, acao) {
     return wrapper;
   } else {
     input.type = nome === "horario" ? "time" : spec.format === "date" ? "date" : spec.type === "number" ? "number" : "text";
-    input.value = ses[nome] || ({dia:config.hoje, distancia:"10"})[nome] || "";
+    input.value = ["nome","senha","cpf"].includes(nome) ? "" : ses[nome] || ({dia:config.hoje, distancia:"10"})[nome] || "";
+    if (nome === "nome") {
+      input.autocomplete = "name";
+      label.textContent = "Nome da pessoa idosa";
+    }
+    if (nome === "senha") {
+      input.type = "password";
+      input.autocomplete = "new-password";
+      label.textContent = "Crie uma senha (mínimo de 8 caracteres)";
+    }
+    if (nome === "repetir_senha") {
+      input.type = "password";
+      input.autocomplete = "new-password";
+      label.textContent = "Repita a senha";
+    }
+    if (spec.minLength) input.minLength = spec.minLength;
+    if (spec.maxLength) input.maxLength = spec.maxLength;
     if (nome === "cpf") {
       input.inputMode = "numeric";
       input.autocomplete = "off";
@@ -315,7 +376,7 @@ function campo(nome, spec, obrigatorio, acao) {
       const dica = document.createElement("small");
       dica.id = "ajuda-cpf";
       dica.className = "ajuda";
-      dica.textContent = "Para testar, digite um CPF fictício, como 000.000.001-91.";
+      dica.textContent = "Use o mesmo CPF ao entrar na conta.";
       input.setAttribute("aria-describedby",dica.id);
       wrapper.append(label,input,dica);
       input.required = obrigatorio;
@@ -372,14 +433,22 @@ function mostrarEscola() {
 }
 
 function render() {
-  const caminho = $("acao").value;
-  const podeEscolher = ses.papel === "idoso" && ses.inscrito;
+  const cadastroProprio = modoAcesso === "cadastro";
+  const entrada = modoAcesso === "entrar";
+  const caminho = cadastroProprio ? rotaCadastroIdoso : $("acao").value;
+  const papel = cadastroProprio ? "idoso" : ses.papel;
+  const podeEscolher = !modoAcesso && papel === "idoso" && ses.inscrito;
   const mapaAberto = podeEscolher && caminho === mapaEscolas;
   const escolaAberta = podeEscolher && caminho === telaEscola && Boolean(escolaPendente ?? ses.escola);
   $("cadastro-confirmado").hidden = true;
   $("painel-escolas").hidden = !mapaAberto;
   $("painel-escola-confirmacao").hidden = !escolaAberta;
-  $("painel-operacao").hidden = mapaAberto || escolaAberta || !ses.papel;
+  $("painel-entrada").hidden = !entrada;
+  $("painel-operacao").hidden = entrada || mapaAberto || escolaAberta || !papel;
+  if (entrada) {
+    $("formulario").replaceChildren();
+    return;
+  }
   if (escolaAberta) {
     $("formulario").replaceChildren();
     mostrarEscola();
@@ -391,11 +460,11 @@ function render() {
       distanciaMaxima:ses.distanciaMaxima,escolha:ses.escola,selecionar:revisarEscola});
     return;
   }
-  const acao = caminho.split("/").pop();
+  const acao = cadastroProprio ? "cadastro" : caminho.split("/").pop();
   const operacao = operacoes[caminho]?.post;
   const form = $("formulario");
   form.replaceChildren();
-  if (!ses.papel) return;
+  if (!papel) return;
   if (!operacao) {
     $("titulo-operacao").textContent = "Comece pelo cadastro";
     mensagem("Em Papel, escolha Pessoa idosa ou Familiar ou cuidador para fazer o cadastro.");
@@ -404,8 +473,8 @@ function render() {
   $("titulo-operacao").textContent = titulos[caminho] || operacao.summary;
   const schema = operacao.requestBody.content["application/json"].schema;
   const avisos = {
-    cadastro: ses.papel === "idoso" ? "Preencha seus dados para começar." :
-      "Preencha os dados da pessoa idosa. Depois, ela poderá confirmar o cadastro e escolher a escola.",
+    cadastro: papel === "idoso" ? "Informe seu nome para identificação e escolha uma senha para acessar sua conta." :
+      "Preencha os dados com a pessoa idosa. Ela usará o CPF e a senha escolhida aqui para confirmar o cadastro.",
     confirmar: "Marque a caixa e confirme seu cadastro para abrir o mapa de escolas.",
     saude: "O IVCF-20 é opcional e serve para ajustes de acessibilidade. Deixe a opção desmarcada para revogar.",
     autorizar: "O programa usa turma e autorização para organizar um encontro supervisionado. Deixe a opção desmarcada para revogar.",
@@ -419,9 +488,9 @@ function render() {
   const campos = acao === "publicar" ? ["municipio","escola_id","tema","turno"]
     .filter(nome=>Object.hasOwn(schema.properties,nome)).map(nome=>[nome,schema.properties[nome]]) :
     Object.entries(schema.properties);
-  const pedeAceite = (acao === "cadastro" && ses.papel === "idoso") || ["confirmar","reativar"].includes(acao);
+  const pedeAceite = (acao === "cadastro" && papel === "idoso") || ["confirmar","reativar"].includes(acao);
   for (const [nome, spec] of campos) {
-    if (nome === "vinculo" && ses.papel !== "familiar") continue;
+    if (nome === "vinculo" && papel !== "familiar") continue;
     if (nome === "aceite" && !pedeAceite) continue;
     if (["confirmar","reativar"].includes(acao) && nome === "perfil_id" && ses.perfil_id) {
       const perfil = document.createElement("input");
@@ -432,6 +501,7 @@ function render() {
       continue;
     }
     form.append(campo(nome, spec, schema.required.includes(nome) || nome === "escola_id", acao));
+    if (nome === "senha") form.append(campo("repetir_senha",spec,true,acao));
   }
   const enviar = document.createElement("button");
   enviar.type = "submit";
@@ -470,6 +540,11 @@ function render() {
       mensagem("Confirme a leitura e sua decisão para prosseguir.", true);
       return;
     }
+    if (form.elements.senha && form.elements.senha.value !== form.elements.repetir_senha.value) {
+      mensagem("As duas senhas precisam ser iguais.",true);
+      form.elements.repetir_senha.focus();
+      return;
+    }
     const values = new FormData(form);
     const cpf = form.elements.cpf;
     if (cpf && !cpfValido(cpf.value)) {
@@ -481,7 +556,11 @@ function render() {
     for (const [nome, spec] of Object.entries(schema.properties)) {
       if (!form.elements[nome]) continue;
       if (nome === "cpf") {
-        payload.cpf = config.cpf;
+        payload.cpf = cpf.value.trim();
+        continue;
+      }
+      if (nome === "senha") {
+        payload.senha = form.elements.senha.value;
         continue;
       }
       payload[nome] = ({
@@ -492,8 +571,14 @@ function render() {
     enviar.disabled = true;
     const tokenDaOperacao = ses.token;
     try {
-      const resultado = await api(caminho, payload);
+      const resultado = await api(caminho, payload, cadastroProprio ? "" : tokenDaOperacao);
       if (cpf) cpf.value = "";
+      if (form.elements.senha) form.elements.senha.value = "";
+      if (cadastroProprio) {
+        await registrarEntrada(resultado);
+        abrirMapaConfirmado();
+        return;
+      }
       if (ses.papel && ses.token === tokenDaOperacao) {
         apresentar(acao, resultado, payload);
       }
@@ -506,14 +591,20 @@ function render() {
 }
 
 function atualizarSessao() {
-  const ativo = !!ses.papel;
+  const ativo = Boolean(ses.papel && !modoAcesso);
+  const pessoaIdosa = ativo && ses.papel === "idoso";
+  $("abrir-entrada").hidden = pessoaIdosa || modoAcesso === "entrar";
+  $("abrir-cadastro-idoso").hidden = pessoaIdosa || Boolean(modoAcesso);
+  $("identificacao-idoso").hidden = !pessoaIdosa;
+  $("identificacao-idoso").textContent = pessoaIdosa ? "Olá, " + ses.nome : "";
+  $("sair-conta").hidden = !pessoaIdosa;
+  $("reiniciar").hidden = pessoaIdosa;
   $("acoes-sessao").hidden = !ativo;
   $("painel-operacao").hidden = !ativo;
   $("acao").replaceChildren();
   if (!ativo) {
-    $("painel-escolas").hidden = true;
-    $("painel-escola-confirmacao").hidden = true;
-    $("formulario").replaceChildren();
+    mensagem("");
+    render();
     return;
   }
   if (ses.papel === "idoso" && ses.inscrito) {
@@ -555,9 +646,15 @@ async function carregarDados() {
 async function mudarPapel() {
   const seletor = $("papel");
   const papel = seletor.value;
+  if (!papel || papel === "idoso" && !ses.tokenIdoso) {
+    abrirEntrada();
+    return;
+  }
+  modoAcesso = "";
   seletor.disabled = true;
   $("tentar").hidden = true;
   $("painel-operacao").hidden = true;
+  $("painel-entrada").hidden = true;
   $("painel-escolas").hidden = true;
   $("painel-escola-confirmacao").hidden = true;
   escolaPendente = null;
@@ -566,18 +663,27 @@ async function mudarPapel() {
   statusAcesso("Carregando operações...");
   try {
     if (!operacoes) await carregarDados();
+    if (papel === "idoso") {
+      const login = await api("/api/login",{papel},ses.tokenIdoso);
+      await registrarEntrada(login);
+      return;
+    }
     const login = await api("/api/login",{papel});
     if (login.nova_sessao) Object.assign(ses,vazio());
     ses.token = login.token;
     ses.papel = login.papel;
-    if (ses.papel === "idoso" && ses.perfil_id) {
-      const perfil = await api("/api/consultar",{perfil_id:ses.perfil_id});
-      registrarStatusPerfil(perfil);
-    }
     guardar();
     statusAcesso("");
     atualizarSessao();
   } catch (erro) {
+    if (papel === "idoso") {
+      ses.tokenIdoso = "";
+      if (ses.papel === "idoso") Object.assign(ses,vazio());
+      guardar();
+      abrirEntrada();
+      statusAcesso(erro.message,true);
+      return;
+    }
     if (ses.papel && operacoes) {
       seletor.value = ses.papel;
       atualizarSessao();
@@ -591,9 +697,55 @@ async function mudarPapel() {
 
 function iniciar() {
   const seletor = $("papel");
-  seletor.append(...Object.entries(papeis).map(item=>option(...item)));
-  seletor.value = Object.hasOwn(papeis,ses.papel) ? ses.papel : "familiar";
+  seletor.append(option("","Escolha um papel"),...Object.entries(papeis).map(item=>option(...item)));
+  seletor.disabled = false;
+  seletor.value = Object.hasOwn(papeis,ses.papel) ? ses.papel : "";
   seletor.onchange = mudarPapel;
+  $("abrir-entrada").onclick = () => abrirEntrada();
+  $("abrir-cadastro-idoso").onclick = abrirCadastroIdoso;
+  $("entrada-cadastro").onclick = abrirCadastroIdoso;
+  $("entrada-cpf").addEventListener("input", evento => formatarCpf(evento.currentTarget));
+  $("entrada-cpf").addEventListener("beforeinput", apagarSeparadorCpf);
+  $("mostrar-senha").onchange = event => {
+    $("entrada-senha").type = event.currentTarget.checked ? "text" : "password";
+  };
+  $("form-entrada").onsubmit = async event => {
+    event.preventDefault();
+    const cpf = $("entrada-cpf").value.trim();
+    if (!cpfValido(cpf)) {
+      $("erro-entrada").textContent = "CPF inválido. Confira os 11 dígitos.";
+      $("entrada-cpf").focus();
+      return;
+    }
+    $("enviar-entrada").disabled = true;
+    $("erro-entrada").textContent = "";
+    try {
+      if (!operacoes) await carregarDados();
+      const login = await api("/api/entrar",{cpf,senha:$("entrada-senha").value},"");
+      $("form-entrada").reset();
+      $("entrada-senha").type = "password";
+      await registrarEntrada(login);
+      if (ses.confirmacaoPendente) $("titulo-operacao").focus();
+      else $("identificacao-idoso").focus();
+    } catch (erro) {
+      $("entrada-senha").value = "";
+      $("erro-entrada").textContent = erro.message;
+      $("entrada-senha").focus();
+    } finally {
+      $("enviar-entrada").disabled = false;
+    }
+  };
+  $("sair-conta").onclick = async () => {
+    try {
+      await api("/api/sair",{},ses.tokenIdoso);
+    } catch (erro) {
+      statusAcesso(erro.message,true);
+      return;
+    }
+    Object.assign(ses,vazio());
+    guardar();
+    abrirEntrada();
+  };
   $("tentar").onclick = mudarPapel;
   $("continuar-idoso").onclick = async () => {
     seletor.value = "idoso";
@@ -637,7 +789,8 @@ function iniciar() {
     $("titulo-escolas").focus();
   };
   $("acao").onchange = () => { mensagem(""); render(); };
-  mudarPapel();
+  if (seletor.value) mudarPapel();
+  else abrirEntrada(false);
 }
 let convite;
 window.addEventListener("beforeinstallprompt", event => {

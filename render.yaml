@@ -4,10 +4,14 @@ services:
     runtime: python
     plan: free
     rootDir: api
-    buildCommand: python -m compileall -q saber60
+    buildCommand: pip install -r requirements.txt && python -m compileall -q saber60
     startCommand: python -u -m saber60.online
     healthCheckPath: /healthz
     autoDeployTrigger: "off"
     envVars:
       - key: TZ
         value: America/Sao_Paulo
+      - key: SABER60_DATABASE_URL
+        sync: false
+      - key: SABER60_SEGREDO
+        generateValue: true

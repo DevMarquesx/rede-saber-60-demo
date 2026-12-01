@@ -35,6 +35,8 @@ ACOES = {
     "presenca": ("Registrar presença", ("escola", "coordenacao"), ("encontro", "presente"), ()),
 }
 TIPOS = {
+    "nome": {"type": "string", "minLength": 2, "maxLength": 100},
+    "senha": {"type": "string", "minLength": 8, "maxLength": 128, "writeOnly": True},
     "distancia": {"type": "number", "minimum": 0, "maximum": 50},
     "escola_id": {"type": "string", "description": "Código INEP da escola escolhida"},
     "distancia_km": {"type": "number", "minimum": 0, "maximum": 20050,
@@ -215,11 +217,12 @@ class Requisicao(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     from argparse import ArgumentParser
+    from .online import servidor_configurado
 
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--porta", type=int, default=8000)
     args = parser.parse_args()
-    with Servidor(("127.0.0.1", args.porta), Requisicao) as servidor:
+    with servidor_configurado(("127.0.0.1", args.porta)) as servidor:
         print(f"Plataforma: http://localhost:{servidor.server_port}", flush=True)
         print(f"Observatório: http://localhost:{servidor.server_port}/observatorio.html", flush=True)
         try:
