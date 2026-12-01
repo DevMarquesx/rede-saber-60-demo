@@ -66,6 +66,35 @@ function statusAcesso(texto, erro = false) {
   $("acesso-status").dataset.erro = erro;
 }
 
+function formatarCpf(campo) {
+  const valor = campo.value;
+  const posicao = campo.selectionStart ?? valor.length;
+  const digitosAntes = valor.slice(0,posicao).replace(/\D/g,"").length;
+  const formatado = valor.replace(/\D/g,"").slice(0,11)
+    .replace(/^(\d{3})(\d)/,"$1.$2")
+    .replace(/^(\d{3}\.\d{3})(\d)/,"$1.$2")
+    .replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/,"$1-$2");
+  if (valor === formatado) return;
+  campo.value = formatado;
+  const posicoes = [...formatado.matchAll(/\d/g)];
+  const cursor = digitosAntes === 0 ? 0 : (posicoes[digitosAntes-1]?.index ?? formatado.length-1) + 1;
+  campo.setSelectionRange(cursor,cursor);
+}
+
+function apagarSeparadorCpf(evento) {
+  const campo = evento.currentTarget;
+  const cursor = campo.selectionStart;
+  if (!evento.cancelable || cursor !== campo.selectionEnd) return;
+  const paraTras = evento.inputType === "deleteContentBackward";
+  if (!paraTras && evento.inputType !== "deleteContentForward") return;
+  const posSeparador = paraTras ? cursor-1 : cursor;
+  if (![".","-"].includes(campo.value[posSeparador])) return;
+  const inicio = paraTras ? cursor-2 : cursor;
+  evento.preventDefault();
+  campo.setRangeText("",inicio,inicio+2,"start");
+  formatarCpf(campo);
+}
+
 function cpfValido(valor) {
   const texto = valor.trim();
   if (!/^(?:[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})$/.test(texto)) return false;
@@ -176,7 +205,8 @@ function campo(nome, spec, obrigatorio, acao) {
     if (nome === "cpf") {
       input.inputMode = "numeric";
       input.autocomplete = "off";
-      input.maxLength = 14;
+      input.addEventListener("input", () => formatarCpf(input));
+      input.addEventListener("beforeinput", apagarSeparadorCpf);
     }
     if (nome === "dia") input.min = config.hoje;
     if (spec.type === "number") {
