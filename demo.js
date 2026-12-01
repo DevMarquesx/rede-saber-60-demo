@@ -58,7 +58,19 @@ window.redeSaberDemo = (() => {
       const p = perfil(d.perfil_id);
       exige(papel !== "familiar" || p.vinculo_ativo,"Sem vínculo ativo ou permissão.");
       const campos = ["saberes","turnos","municipio","distancia_max_km","vinculo_ativo"];
-      return {...Object.fromEntries(campos.map(c=>[c,p[c]])),consentimento_programa:p.inscrito};
+      const resposta = {...Object.fromEntries(campos.map(c=>[c,p[c]])),consentimento_programa:p.inscrito};
+      if (p.escola_preferida) resposta.escola_preferida = {...p.escola_preferida};
+      return resposta;
+    },
+    async preferencia_escola(papel,d) {
+      const p = perfil(d.perfil_id);
+      const escola = await window.redeSaberEscolas.buscar(d.escola_id);
+      exige(escola,"Escola não encontrada.");
+      const escolha = {escola_id:escola.id,nome:escola.nome,municipio:escola.municipio};
+      if (d.distancia_km != null) escolha.distancia_km = d.distancia_km;
+      p.escola_preferida = escolha;
+      gravar(papel,"preferencia_escola",p.id,["escola_preferida"]);
+      return {...escolha};
     },
     confirmar(papel,d) {
       const p = perfil(d.perfil_id);
@@ -188,7 +200,6 @@ window.redeSaberDemo = (() => {
     if (path === "/api/config") return {...base.config,hoje:hoje()};
     if (path === "/api/municipios") return base.municipios.slice();
     if (path === "/api/login") {
-      exige(payload.codigo_demo === "6060","Confira o código de acesso da demonstração.");
       exige(base.config.papeis.includes(payload.papel),"Escolha um papel da demonstração.");
       if (!tokens.has(payload.papel)) tokens.set(payload.papel,uid());
       return {token:tokens.get(payload.papel),papel:payload.papel};

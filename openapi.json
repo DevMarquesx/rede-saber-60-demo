@@ -26,8 +26,7 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "papel",
-                  "codigo_demo"
+                  "papel"
                 ],
                 "properties": {
                   "papel": {
@@ -41,10 +40,6 @@
                       "responsavel",
                       "triagem"
                     ]
-                  },
-                  "codigo_demo": {
-                    "type": "string",
-                    "description": "Código público do login simulado"
                   }
                 }
               }
@@ -54,9 +49,6 @@
         "responses": {
           "200": {
             "description": "Operação concluída"
-          },
-          "401": {
-            "description": "Sessão necessária"
           },
           "422": {
             "description": "Campos inválidos"
@@ -426,7 +418,7 @@
     },
     "/api/certidao": {
       "post": {
-        "summary": "Registrar certidão simulada",
+        "summary": "Registrar certidão",
         "description": "Papéis da demo: triagem.",
         "security": [
           {
@@ -804,6 +796,67 @@
                   },
                   "presente": {
                     "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Regra de acesso ou elegibilidade"
+          },
+          "404": {
+            "description": "Registro indisponível"
+          },
+          "409": {
+            "description": "Registro duplicado"
+          },
+          "422": {
+            "description": "Campos inválidos"
+          }
+        }
+      }
+    },
+    "/api/preferencia_escola": {
+      "post": {
+        "summary": "Escolher escola",
+        "description": "Papéis da demo: idoso.",
+        "security": [
+          {
+            "demo": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "perfil_id",
+                  "escola_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "perfil_id": {
+                    "type": "string"
+                  },
+                  "escola_id": {
+                    "type": "string",
+                    "description": "Código INEP da escola escolhida"
+                  },
+                  "distancia_km": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 20050,
+                    "description": "Distância em linha reta calculada no navegador"
                   }
                 }
               }

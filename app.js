@@ -3,8 +3,7 @@ const modoServidor = document.body.hasAttribute("data-api");
 const modoOnline = !modoServidor && new URLSearchParams(window.location.search).get("modo") === "api";
 const apiBase = modoServidor ? window.location.origin : modoOnline ? "https://rede-saber-60-api-devmarquesx.onrender.com" : "";
 const storage = "rede-saber-sessao-v2:" + (apiBase ? "api" : "navegador");
-let codigoDemo = "6060";
-const vazio = () => ({ token: "", papel: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "" });
+const vazio = () => ({ token: "", papel: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "", municipio: "", escola: null });
 const ses = vazio();
 try { Object.assign(ses, JSON.parse(sessionStorage.getItem(storage))); } catch { /* Estado desta página. */ }
 function guardar() {
@@ -25,6 +24,9 @@ const rotulos = {
   aceite: "Confirmo a leitura da finalidade e desejo prosseguir",
 };
 let config, municipios, operacoes;
+const titulos = {"/api/certidao": "Registrar certidão"};
+const rotaEscola = "/api/preferencia_escola";
+const mapaEscolas = "mapa-escolas";
 
 function option(value, label = value) {
   const item = document.createElement("option");
@@ -52,15 +54,16 @@ async function api(path, payload) {
     Object.assign(ses,vazio());
     guardar();
     atualizarSessao();
-    statusLogin(dados.erro || "Sua sessão expirou. Entre novamente.",true);
+    statusAcesso("Sua sessão expirou. Selecione um papel para continuar.",true);
+    $("tentar").hidden = false;
   }
   if (!resposta.ok) throw new Error(dados.erro || "A operação falhou.");
   return dados;
 }
 
-function statusLogin(texto, erro = false) {
-  $("login-status").textContent = texto;
-  $("login-status").dataset.erro = erro;
+function statusAcesso(texto, erro = false) {
+  $("acesso-status").textContent = texto;
+  $("acesso-status").dataset.erro = erro;
 }
 
 function cpfValido(valor) {
@@ -95,9 +98,19 @@ function mostrar(linhas) {
 }
 
 const percentual = new Intl.NumberFormat("pt-BR", {style:"percent", maximumFractionDigits:1});
-function apresentar(acao, valor) {
+function apresentar(acao, valor, payload) {
   const idCampo = {cadastro:"perfil_id", publicar:"pedido_id", agendar:"encontro"}[acao];
   if (idCampo) ses[idCampo] = valor.id;
+  if (acao === "cadastro") ses.municipio = payload.municipio;
+  if (acao === "consultar") {
+    if (valor.municipio) ses.municipio = valor.municipio;
+    if (valor.escola_preferida) ses.escola = valor.escola_preferida;
+    if (ses.escola) {
+      valor = {...valor, escola_preferida:ses.escola.nome + " · " + ses.escola.municipio};
+      if (ses.escola.distancia_km != null) valor.distancia_ate_a_escola =
+        ses.escola.distancia_km.toLocaleString("pt-BR") + " km em linha reta";
+    }
+  }
   if (acao === "publicar") ses.par_id = ses.encontro = "";
   guardar();
   if (acao === "sugerir") {
@@ -163,9 +176,7 @@ function campo(nome, spec, obrigatorio, acao) {
     if (nome === "cpf") {
       input.inputMode = "numeric";
       input.autocomplete = "off";
-      input.placeholder = "000.000.000-00";
       input.maxLength = 14;
-      input.setAttribute("aria-describedby","ajuda-cadastro-cpf");
     }
     if (nome === "dia") input.min = config.hoje;
     if (spec.type === "number") {
@@ -176,29 +187,44 @@ function campo(nome, spec, obrigatorio, acao) {
   }
   if (obrigatorio) input.required = true;
   wrapper.append(label, input);
-  if (nome === "cpf") {
-    const ajuda = document.createElement("p");
-    ajuda.id = "ajuda-cadastro-cpf";
-    ajuda.className = "ajuda";
-    ajuda.textContent = "O CPF digitado é validado no navegador. Para testar com um número fictício, digite " + config.cpf + ".";
-    wrapper.append(ajuda);
-  }
   return wrapper;
+}
+
+async function salvarEscola(escolha) {
+  const perfil = ses.perfil_id;
+  let salva = escolha;
+  if (perfil && operacoes[rotaEscola]) {
+    const dados = {perfil_id:perfil,escola_id:escolha.escola_id};
+    if (escolha.distancia_km != null) dados.distancia_km = escolha.distancia_km;
+    salva = await api(rotaEscola,dados);
+    if (ses.perfil_id !== perfil) throw new Error("A sessão mudou. Abra o cadastro e escolha a escola novamente.");
+  }
+  ses.escola = salva;
+  guardar();
+  return salva;
 }
 
 function render() {
   const caminho = $("acao").value;
+  const mapaAberto = caminho === mapaEscolas && ses.papel === "idoso";
+  $("painel-escolas").hidden = !mapaAberto;
+  $("painel-operacao").hidden = mapaAberto || !ses.papel;
+  if (mapaAberto) {
+    $("formulario").replaceChildren();
+    window.redeSaberEscolas.abrir({municipios,municipio:ses.municipio,escolha:ses.escola,selecionar:salvarEscola});
+    return;
+  }
   const acao = caminho.split("/").pop();
   const operacao = operacoes[caminho]?.post;
   const form = $("formulario");
   form.replaceChildren();
   if (!ses.papel || !operacao) return;
-  $("titulo-operacao").textContent = operacao.summary;
+  $("titulo-operacao").textContent = titulos[caminho] || operacao.summary;
   const schema = operacao.requestBody.content["application/json"].schema;
   const avisos = {
     cadastro: "A inscrição usa saberes, disponibilidade e município para sugerir encontros. Propostas do familiar ou do CRAS aguardam confirmação do idoso.",
     confirmar: "A confirmação ativa a participação do idoso e, se houver um familiar indicado, seu acesso ao perfil operacional.",
-    saude: "O IVCF-20 simulado é opcional e serve para ajustes de acessibilidade. Deixe a opção desmarcada para revogar.",
+    saude: "O IVCF-20 é opcional e serve para ajustes de acessibilidade. Deixe a opção desmarcada para revogar.",
     autorizar: "O programa usa turma e autorização para organizar um encontro supervisionado. Deixe a opção desmarcada para revogar.",
   };
   if (avisos[acao]) {
@@ -247,7 +273,13 @@ function render() {
     try {
       const resultado = await api(caminho, payload);
       if (cpf) cpf.value = "";
-      if (ses.papel && ses.token === tokenDaOperacao) apresentar(acao, resultado);
+      if (ses.papel && ses.token === tokenDaOperacao) {
+        apresentar(acao, resultado, payload);
+        if (acao === "cadastro" && ses.papel === "idoso" && ses.escola && operacoes[rotaEscola]) {
+          try { await salvarEscola(ses.escola); }
+          catch { mensagem("Cadastro concluído. Abra Escolher escola para confirmar a sua escolha.",true); }
+        }
+      }
     } catch (erro) {
       mensagem(erro.message, true);
     } finally {
@@ -260,96 +292,79 @@ function atualizarSessao() {
   const ativo = !!ses.papel;
   $("acoes-sessao").hidden = !ativo;
   $("painel-operacao").hidden = !ativo;
-  $("sair").hidden = !ativo;
-  $("entrar").textContent = ativo ? "Trocar papel" : "Entrar";
   $("acao").replaceChildren();
   if (!ativo) {
+    $("painel-escolas").hidden = true;
     $("formulario").replaceChildren();
     return;
   }
+  if (ses.papel === "idoso") $("acao").append(option(mapaEscolas,"Escolher escola"));
   for (const [caminho, item] of Object.entries(operacoes)) {
+    if (caminho === rotaEscola) continue;
     const descricao = item.post?.description || "";
     if (!descricao.startsWith("Papéis da demo: ")) continue;
     const perfis = descricao.slice("Papéis da demo: ".length,-1).split(", ");
-    if (perfis.includes(ses.papel)) $("acao").append(option(caminho,item.post.summary));
+    if (perfis.includes(ses.papel)) $("acao").append(option(caminho,titulos[caminho] || item.post.summary));
   }
   mensagem("");
   render();
 }
 
 async function carregarDados() {
-  let contrato;
-  [config,municipios,contrato] = await Promise.all([api("/api/config"),api("/api/municipios"),api("/openapi.json")]);
-  municipios.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt-BR"));
+  const [dados, lista, contrato] = await Promise.all([api("/api/config"),api("/api/municipios"),api("/openapi.json")]);
+  config = dados;
+  municipios = lista.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt-BR"));
   operacoes = contrato.paths;
-  $("exemplo-cpf").textContent = config.cpf;
-  codigoDemo = config.codigo_demo || "6060";
-  $("exemplo-codigo").textContent = codigoDemo;
 }
 
-async function entrar(papel, codigo) {
-  const login = await api("/api/login", {papel,codigo_demo:codigo});
-  if (login.nova_sessao) Object.assign(ses,vazio());
-  if (!apiBase) Object.assign(ses,window.redeSaberDemo.ids());
-  ses.token = login.token;
-  ses.papel = login.papel;
-  guardar();
-  $("papel").value = ses.papel;
-  statusLogin("Sessão ativa como " + papeis[ses.papel] + ".");
-  atualizarSessao();
-}
-
-$("login-form").onsubmit = async event => {
-  event.preventDefault();
-  const cpf = $("cpf-login");
-  const codigo = $("codigo-login");
-  if (!cpfValido(cpf.value)) {
-    statusLogin("CPF inválido. Confira os 11 dígitos.",true);
-    cpf.focus();
-    return;
-  }
-  const botao = $("entrar");
-  botao.disabled = true;
+async function mudarPapel() {
+  const seletor = $("papel");
+  const papel = seletor.value;
+  seletor.disabled = true;
+  $("tentar").hidden = true;
+  $("painel-operacao").hidden = true;
+  $("painel-escolas").hidden = true;
+  $("acoes-sessao").hidden = true;
+  $("formulario").replaceChildren();
+  statusAcesso("Carregando operações...");
   try {
     if (!operacoes) await carregarDados();
-    if (codigo.value !== codigoDemo) {
-      statusLogin("Confira o código de acesso da demonstração.",true);
-      codigo.focus();
-      return;
-    }
-    await entrar($("papel").value,codigo.value);
-    $("papel").value = ses.papel;
-    cpf.value = "";
-    codigo.value = "";
-    $("acao").focus();
+    const acesso = {papel};
+    // Aceita versões da API que ainda publicam o código de acesso anterior.
+    if (apiBase && config.codigo_demo) acesso.codigo_demo = config.codigo_demo;
+    const login = await api("/api/login",acesso);
+    if (login.nova_sessao) Object.assign(ses,vazio());
+    if (!apiBase) Object.assign(ses,window.redeSaberDemo.ids());
+    ses.token = login.token;
+    ses.papel = login.papel;
+    guardar();
+    statusAcesso("");
+    atualizarSessao();
   } catch (erro) {
-    statusLogin(erro.message,true);
+    if (ses.papel && operacoes) {
+      seletor.value = ses.papel;
+      atualizarSessao();
+    }
+    statusAcesso(erro.message,true);
+    $("tentar").hidden = false;
   } finally {
-    botao.disabled = false;
+    seletor.disabled = false;
   }
-};
+}
 
-async function iniciar() {
+function iniciar() {
   const modo = $("alternar-modo");
   if (modoOnline && modo) {
     modo.href = "./";
-    modo.textContent = "Abrir demonstração no navegador";
-    $("modo-atual").textContent = "Nesta versão, as operações usam a API online.";
+    modo.textContent = "Abrir versão no navegador";
   }
-  $("papel").append(...Object.entries(papeis).map(item=>option(...item)));
+  const seletor = $("papel");
+  seletor.append(...Object.entries(papeis).map(item=>option(...item)));
+  seletor.value = Object.hasOwn(papeis,ses.papel) ? ses.papel : "familiar";
+  seletor.onchange = mudarPapel;
+  $("tentar").onclick = mudarPapel;
   $("acao").onchange = () => { mensagem(""); render(); };
-  const botao = $("entrar");
-  botao.disabled = true;
-  if (apiBase) statusLogin("Conectando à API...");
-  try {
-    await carregarDados();
-    if (ses.papel && ses.token) await entrar(ses.papel,codigoDemo);
-    else statusLogin("");
-  } catch (erro) {
-    statusLogin(erro.message,true);
-  } finally {
-    botao.disabled = false;
-  }
+  mudarPapel();
 }
 let convite;
 window.addEventListener("beforeinstallprompt", event => {
@@ -363,25 +378,19 @@ $("instalar").onclick = async () => {
 };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(modoServidor ? "/sw.js" : "./sw.js").catch(() => {});
 
-async function encerrarSessao() {
-  if (apiBase && ses.token) {
-    try {
-      await api("/api/reiniciar",{});
-    } catch {
-      // Encerra o acesso neste navegador mesmo se a sessão já expirou.
+$("reiniciar").onclick = async () => {
+  if (!window.confirm("Reiniciar esta sessão?")) return;
+  try {
+    if (apiBase && ses.token) await api("/api/reiniciar",{});
+    if (!apiBase) window.redeSaberDemo.reiniciar();
+  } catch (erro) {
+    if (ses.token) {
+      mensagem(erro.message,true);
+      return;
     }
-  } else if (!apiBase) {
-    window.redeSaberDemo.reiniciar();
   }
   Object.assign(ses,vazio());
   guardar();
-  $("login-form").reset();
-  atualizarSessao();
-  statusLogin("Sessão encerrada.");
-  $("cpf-login").focus();
-}
-$("sair").onclick = encerrarSessao;
-$("reiniciar").onclick = () => {
-  if (window.confirm("Reiniciar este cenário fictício?")) return encerrarSessao();
+  window.location.reload();
 };
 iniciar();

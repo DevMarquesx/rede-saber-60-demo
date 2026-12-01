@@ -36,8 +36,29 @@ dd{margin:0}
 
 @media(max-width:30rem){.cabecalho{display:grid;justify-content:start;gap:.4rem}.cabecalho,main{padding-right:1rem;padding-left:1rem}}
 
-#login-status{margin-top:.75rem}
-#login-status:empty{display:none}
-#login-status[data-erro="true"]{color:#932d24;font-weight:650}
+#acesso-status{margin-top:.75rem}
+#acesso-status:empty{display:none}
+#acesso-status[data-erro="true"]{color:#932d24;font-weight:650}
 #acoes-sessao{margin-top:1rem;border-top:1px solid var(--borda);padding-top:.45rem}
 .secundario{background:#fff;color:var(--musgo);margin-right:.5rem}
+
+.escola-filtros{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem .8rem;align-items:end}
+.escola-filtros button{margin:0;min-height:2.75rem}
+.filtro-precisao{margin:1rem 0}
+.escola-preferida{border:1px solid #b0cab9;border-left:4px solid var(--musgo);padding:.75rem 1rem;margin-bottom:.75rem}
+.escola-mais-proxima{margin:.65rem 0;font-weight:650;color:var(--musgo)}
+.escola-preferida a{color:var(--musgo);font-weight:600;text-underline-offset:.2rem}
+.escola-preferida h3{margin:0 0 .2rem;color:var(--musgo);font-size:1rem}
+.mapa-escolas{border:1px solid var(--borda);border-radius:.4rem;overflow:hidden;margin:0;background:#eef5f2}
+.mapa-escolas canvas{width:100%;height:clamp(14rem,45vw,20rem);display:block}
+.mapa-escolas figcaption{padding:.55rem .75rem;border-top:1px solid var(--borda);font-size:.875rem}
+.mapa-escolas figcaption a,.lista-escolas a{color:var(--musgo);text-underline-offset:.2rem}
+.lista-escolas{list-style:none;margin:.7rem 0 0;padding:0}
+.lista-escolas li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;align-items:center;padding:.7rem 0;border-top:1px solid var(--borda)}
+.lista-escolas strong{display:block;overflow-wrap:anywhere}
+.lista-escolas small{display:block;font-size:.875rem;color:var(--suave)}
+.lista-escolas button{margin:0;white-space:nowrap}
+.lista-escolas li[data-selecionada="true"] strong{color:var(--musgo)}
+#escolas-status:not(:empty){margin-top:.8rem}
+#escolas-status[data-erro="true"],#origem-status[data-erro="true"]{color:#932d24;font-weight:650}
+@media(max-width:36rem){.escola-filtros,.lista-escolas li{grid-template-columns:minmax(0,1fr)}.escola-filtros button,.lista-escolas button{justify-self:start}}

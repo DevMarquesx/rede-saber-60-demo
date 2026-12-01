@@ -9,8 +9,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icone-192.png">
   <link rel="stylesheet" href="./tema.css">
-  <script src="./demo.js?v=2" defer></script>
-  <script src="./app.js?v=2" defer></script>
+  <script src="./demo.js?v=3" defer></script>
+  <script src="./web/csv.js" defer></script>
+  <script src="./escolas.js?v=3" defer></script>
+  <script src="./app.js?v=3" defer></script>
 </head>
 <body>
   <header>
@@ -21,28 +23,19 @@
   </header>
   <main>
     <h1>Plataforma de Encontros</h1>
-    <p class="introducao">Demonstração acadêmica com identidades fictícias. Escolha um papel para simular o cadastro e a realização de um encontro. <span id="modo-atual">O cenário desta aba é independente.</span></p>
+    <p class="introducao">Selecione seu papel para fazer um cadastro ou acompanhar um encontro.</p>
     <p class="introducao"><a id="alternar-modo" class="download" href="./?modo=api">Abrir plataforma com API online</a></p>
     <div class="grade">
       <section class="controles" aria-labelledby="titulo-sessao">
-        <h2 id="titulo-sessao">Login simulado</h2>
-        <form id="login-form" method="post" autocomplete="off">
-          <label for="cpf-login">Seu CPF</label>
-          <input id="cpf-login" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" aria-describedby="ajuda-login-cpf" required>
-          <p class="ajuda" id="ajuda-login-cpf">Validação no navegador. CPF fictício para praticar <strong id="exemplo-cpf">000.000.001-91</strong>.</p>
-          <label for="papel">Papel</label>
-          <select id="papel" required></select>
-          <label for="codigo-login">Código de acesso</label>
-          <input id="codigo-login" type="password" inputmode="numeric" maxlength="4" aria-describedby="ajuda-codigo" autocomplete="off" required>
-          <p class="ajuda" id="ajuda-codigo">Código da demonstração <strong id="exemplo-codigo">6060</strong>.</p>
-          <button id="entrar" type="submit" disabled>Entrar</button>
-          <button id="sair" class="secundario" type="button" hidden>Sair</button>
-        </form>
-        <div id="login-status" role="status" aria-live="polite"></div>
+        <h2 id="titulo-sessao">Acesso</h2>
+        <label for="papel">Papel</label>
+        <select id="papel" disabled></select>
+        <div id="acesso-status" role="status" aria-live="polite"></div>
+        <button id="tentar" class="secundario" type="button" hidden>Tentar novamente</button>
         <div id="acoes-sessao" hidden>
           <label for="acao">O que você quer fazer?</label>
           <select id="acao"></select>
-          <button id="reiniciar" class="secundario" type="button">Reiniciar cenário</button>
+          <button id="reiniciar" class="secundario" type="button">Reiniciar sessão</button>
         </div>
         <button id="instalar" type="button" hidden>Instalar aplicativo</button>
       </section>
@@ -52,6 +45,38 @@
         <form id="formulario"></form>
         <div id="mensagem" role="status" aria-live="polite"></div>
         <dl id="resumo" hidden></dl>
+      </section>
+      <section class="painel escolas" id="painel-escolas" aria-labelledby="titulo-escolas" hidden>
+        <h2 id="titulo-escolas">Escolas próximas</h2>
+        <div id="escola-preferida" class="escola-preferida" hidden>
+          <h3>Escola escolhida</h3>
+          <p id="escola-preferida-nome"></p>
+          <p id="escola-preferida-distancia"></p>
+          <p id="escola-preferida-link"></p>
+        </div>
+        <div class="escola-filtros">
+          <div>
+            <label for="origem-municipio">Município de partida</label>
+            <select id="origem-municipio"><option value="">Escolha o município</option></select>
+          </div>
+          <button type="button" class="secundario" id="usar-localizacao">Usar minha localização</button>
+        </div>
+        <p id="origem-status" class="ajuda" role="status" aria-live="polite"></p>
+        <label for="busca-escolas-proximas">Buscar escola ou município</label>
+        <input type="search" id="busca-escolas-proximas">
+        <label class="check filtro-precisao"><input type="checkbox" id="incluir-aproximadas"> Incluir escolas com localização aproximada</label>
+        <p id="escola-mais-proxima" class="escola-mais-proxima" hidden></p>
+        <div id="mapa-escolas-quadro" hidden>
+          <figure class="mapa-escolas">
+            <canvas id="mapa-escolas" role="img" aria-label="Mapa das escolas e do ponto de partida"></canvas>
+            <figcaption id="mapa-legenda"></figcaption>
+          </figure>
+          <p class="ajuda">Distância em linha reta. Posições aproximadas usam o centro do município.</p>
+        </div>
+        <p id="escolas-status" role="status" aria-live="polite"></p>
+        <button type="button" id="tentar-escolas" hidden>Tentar novamente</button>
+        <ul id="lista-escolas-proximas" class="lista-escolas"></ul>
+        <button type="button" class="secundario" id="mais-escolas" hidden>Mostrar mais escolas</button>
       </section>
     </div>
   </main>

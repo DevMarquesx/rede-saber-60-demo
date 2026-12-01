@@ -64,6 +64,7 @@ class Plataforma:
     auditoria: list = field(default_factory=list)
     autorizacao: dict = field(default_factory=dict)
     segredo: bytes = field(default_factory=lambda: token_bytes(32))
+    escolas: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.pesos, self.metricas = treinar()
@@ -122,7 +123,22 @@ class Plataforma:
         exigir(ator == "idoso" or (ator == "familiar" and perfil["vinculo_ativo"]) or ator == "cras",
                "Sem vínculo ativo ou permissão.")
         campos = ["saberes", "turnos", "municipio", "distancia_max_km", "vinculo_ativo", "consentimento_programa"]
-        return {campo: perfil[campo] for campo in campos}
+        resultado = {campo: perfil[campo] for campo in campos}
+        if "escola_preferida" in perfil:
+            resultado["escola_preferida"] = perfil["escola_preferida"].copy()
+        return resultado
+
+    def preferencia_escola(self, ator, perfil_id, escola_id, distancia_km=None):
+        exigir(ator == "idoso", "Somente o idoso pode escolher sua escola.")
+        perfil = self.perfil(perfil_id)
+        exigir(escola_id in self.escolas, "Escola não encontrada.", 404)
+        e = self.escolas[escola_id]
+        escolha = {"escola_id": escola_id, "nome": e["NO_ENTIDADE"], "municipio": e["NO_MUNICIPIO"]}
+        if distancia_km is not None:
+            escolha["distancia_km"] = round(distancia_km, 1)
+        perfil["escola_preferida"] = escolha
+        self.auditar(ator, "preferencia_escola", perfil_id, ["escola_preferida"])
+        return escolha.copy()
 
     def revogar_vinculo(self, ator, perfil_id):
         exigir(ator == "idoso", "Somente o idoso pode desfazer o vínculo.")

@@ -5,7 +5,6 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
-import os
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import RLock
@@ -14,17 +13,16 @@ from urllib.parse import parse_qs, urlsplit
 from .dados import RAIZ, conteudo_csv, preparar
 from .plataforma import ATORES, CPF_DEMO, LOCAIS, TEMAS, TURNOS, Plataforma, Regra, exigir
 
-CODIGO_DEMO = os.environ.get("DEMO_LOGIN_CODE", "6060")
-
 ACOES = {
     "cadastro": ("Cadastrar idoso", ("familiar", "idoso", "cras"),
                  ("cpf", "temas", "turnos", "municipio", "distancia"), ("experiencia", "vinculo")),
     "consultar": ("Consultar perfil", ("familiar", "idoso", "cras"), ("perfil_id",), ()),
+    "preferencia_escola": ("Escolher escola", ("idoso",), ("perfil_id", "escola_id"), ("distancia_km",)),
     "confirmar": ("Confirmar cadastro e vínculo", ("idoso",), ("perfil_id",), ()),
     "revogar_vinculo": ("Revogar vínculo", ("idoso",), ("perfil_id",), ()),
     "retirar": ("Retirar participação", ("idoso",), ("perfil_id",), ()),
     "saude": ("Conceder ou revogar consentimento de saúde", ("idoso",), ("perfil_id", "ativo"), ()),
-    "certidao": ("Registrar certidão simulada", ("triagem",), ("perfil_id", "status"), ()),
+    "certidao": ("Registrar certidão", ("triagem",), ("perfil_id", "status"), ()),
     "publicar": ("Publicar pedido escolar", ("escola",), ("municipio", "tema", "turno"), ()),
     "sugerir": ("Sugerir pareamentos", ("escola", "coordenacao"), ("pedido_id",), ()),
     "aprovar": ("Decidir pareamento", ("coordenacao",), ("par_id", "aprovado"), ()),
@@ -34,6 +32,9 @@ ACOES = {
 }
 TIPOS = {
     "distancia": {"type": "number", "minimum": 0, "maximum": 50},
+    "escola_id": {"type": "string", "description": "Código INEP da escola escolhida"},
+    "distancia_km": {"type": "number", "minimum": 0, "maximum": 20050,
+                     "description": "Distância em linha reta calculada no navegador"},
     "temas": {"type": "array", "items": {"type": "string", "enum": sorted(TEMAS)}},
     "turnos": {"type": "array", "items": {"type": "string", "enum": sorted(TURNOS)}},
     "tema": {"type": "string", "enum": sorted(TEMAS)},
@@ -50,6 +51,7 @@ PAGINAS = {
     "/tema.css": "web/tema.css", "/manifest.webmanifest": "web/manifest.webmanifest",
     "/sw.js": "web/sw.js", "/icone-192.png": "web/icone-192.png", "/icone-512.png": "web/icone-512.png",
     "/observatorio.html": "observatorio.html", "/web/csv.js": "web/csv.js",
+    "/escolas.js": "web/escolas.js", "/municipios_posicoes.json": "web/municipios_posicoes.json",
 }
 
 
@@ -65,11 +67,8 @@ def contrato():
     paths = {
         "/api/config": {"get": {"summary": "Configuração da demonstração", "responses": {"200": respostas["200"]}}},
         "/api/login": {"post": {"summary": "Entrar com papel fictício", "requestBody": corpo_schema(
-            {"type": "object", "required": ["papel", "codigo_demo"], "properties": {
-                "papel": {"type": "string", "enum": list(ATORES)},
-                "codigo_demo": {"type": "string", "description": "Código público do login simulado"},
-            }}
-        ), "responses": {"200": respostas["200"], "401": respostas["401"], "422": respostas["422"]}}},
+            {"type": "object", "required": ["papel"], "properties": {"papel": {"type": "string", "enum": list(ATORES)}}}
+        ), "responses": {"200": respostas["200"], "422": respostas["422"]}}},
         "/api/municipios": {"get": {"summary": "Indicadores por município", "responses": {"200": respostas["200"]}}},
     }
     for nome, (titulo, papeis, obrigatorios, opcionais) in ACOES.items():
@@ -103,7 +102,11 @@ class Servidor(ThreadingHTTPServer):
 
     def __init__(self, endereco, handler):
         self.municipios, self.escolas, self.malha = preparar()
-        self.plataforma = Plataforma({m["codigo_municipio"] for m in self.municipios})
+        self.escolas_por_codigo = {e["CO_ENTIDADE"]: e for e in self.escolas}
+        self.plataforma = Plataforma(
+            {m["codigo_municipio"] for m in self.municipios},
+            escolas=self.escolas_por_codigo,
+        )
         self.sessao = {papel: token_urlsafe(24) for papel in ATORES}
         self.lock = RLock()
         self.arquivos = {
@@ -144,7 +147,7 @@ class Requisicao(BaseHTTPRequestHandler):
             self.json(contrato())
         elif caminho == "/api/config":
             self.json({"papeis": list(ATORES), "cpf": CPF_DEMO, "temas": sorted(TEMAS), "turnos": sorted(TURNOS),
-                       "locais": sorted(LOCAIS), "hoje": date.today().isoformat(), "codigo_demo": CODIGO_DEMO})
+                       "locais": sorted(LOCAIS), "hoje": date.today().isoformat()})
         elif caminho == "/api/municipios":
             uf = parse_qs(url.query).get("uf", [None])[0]
             self.json([m for m in self.server.municipios if not uf or m["uf"] == uf])
@@ -161,7 +164,6 @@ class Requisicao(BaseHTTPRequestHandler):
             if caminho == "/api/login":
                 papel = dados.get("papel")
                 exigir(isinstance(papel, str) and papel in ATORES, "Escolha um papel da demonstração.", 422)
-                exigir(dados.get("codigo_demo") == CODIGO_DEMO, "Confira o código de acesso da demonstração.", 401)
                 self.json({"token": self.server.sessao[papel], "papel": papel})
                 return
             acao = caminho.removeprefix("/api/")

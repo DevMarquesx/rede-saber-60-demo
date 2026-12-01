@@ -10,7 +10,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from .plataforma import ATORES, Plataforma, Regra, exigir
-from .servidor import ACOES, CODIGO_DEMO, Requisicao, Servidor, contrato, validar
+from .servidor import ACOES, Requisicao, Servidor, contrato, validar
 
 TEMPO_SESSAO = 2 * 60 * 60
 MAX_SESSOES = 128
@@ -54,7 +54,7 @@ class ServidorOnline(Servidor):
             if len(self.cenarios) >= MAX_SESSOES:
                 self.cenarios.popitem(last=False)
             chave = token_urlsafe(18)
-            cenario = self.cenarios[chave] = Cenario(Plataforma(self.codigos))
+            cenario = self.cenarios[chave] = Cenario(Plataforma(self.codigos, escolas=self.escolas_por_codigo))
         token = next((valor for valor, funcao in cenario.tokens.items() if funcao == papel), None)
         if not token:
             token = chave + "." + token_urlsafe(32)
@@ -117,7 +117,6 @@ class RequisicaoOnline(Requisicao):
                 if caminho == "/api/login":
                     papel = dados.get("papel")
                     exigir(isinstance(papel, str) and papel in ATORES, "Escolha um papel da demonstração.", 422)
-                    exigir(dados.get("codigo_demo") == CODIGO_DEMO, "Confira o código de acesso da demonstração.", 401)
                     resultado = self.server.login(papel, auth)
                 else:
                     resultado = self.operar(caminho, dados, auth)
