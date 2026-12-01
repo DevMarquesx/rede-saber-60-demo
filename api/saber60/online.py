@@ -10,7 +10,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from .plataforma import ATORES, Plataforma, Regra, exigir
-from .servidor import ACOES, Requisicao, Servidor, contrato, validar
+from .servidor import ACOES, CODIGO_DEMO, Requisicao, Servidor, contrato, validar
 
 TEMPO_SESSAO = 2 * 60 * 60
 MAX_SESSOES = 128
@@ -117,6 +117,7 @@ class RequisicaoOnline(Requisicao):
                 if caminho == "/api/login":
                     papel = dados.get("papel")
                     exigir(isinstance(papel, str) and papel in ATORES, "Escolha um papel da demonstração.", 422)
+                    exigir(dados.get("codigo_demo") == CODIGO_DEMO, "Confira o código de acesso da demonstração.", 401)
                     resultado = self.server.login(papel, auth)
                 else:
                     resultado = self.operar(caminho, dados, auth)

@@ -188,6 +188,7 @@ window.redeSaberDemo = (() => {
     if (path === "/api/config") return {...base.config,hoje:hoje()};
     if (path === "/api/municipios") return base.municipios.slice();
     if (path === "/api/login") {
+      exige(payload.codigo_demo === "6060","Confira o código de acesso da demonstração.");
       exige(base.config.papeis.includes(payload.papel),"Escolha um papel da demonstração.");
       if (!tokens.has(payload.papel)) tokens.set(payload.papel,uid());
       return {token:tokens.get(payload.papel),papel:payload.papel};
@@ -201,5 +202,5 @@ window.redeSaberDemo = (() => {
     valida(payload,spec.requestBody.content["application/json"].schema);
     return acoes[op](papel,payload);
   }
-  return {api,ids:()=>({...estado.ids}),reiniciar:()=>{estado=inicial();gravar();}};
+  return {api,ids:()=>({...estado.ids}),reiniciar:()=>{tokens.clear();estado=inicial();gravar();}};
 })();

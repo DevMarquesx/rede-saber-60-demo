@@ -35,3 +35,9 @@ dd{margin:0}
 
 
 @media(max-width:30rem){.cabecalho{display:grid;justify-content:start;gap:.4rem}.cabecalho,main{padding-right:1rem;padding-left:1rem}}
+
+#login-status{margin-top:.75rem}
+#login-status:empty{display:none}
+#login-status[data-erro="true"]{color:#932d24;font-weight:650}
+#acoes-sessao{margin-top:1rem;border-top:1px solid var(--borda);padding-top:.45rem}
+.secundario{background:#fff;color:var(--musgo);margin-right:.5rem}

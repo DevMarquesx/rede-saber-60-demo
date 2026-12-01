@@ -26,7 +26,8 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "papel"
+                  "papel",
+                  "codigo_demo"
                 ],
                 "properties": {
                   "papel": {
@@ -40,6 +41,10 @@
                       "responsavel",
                       "triagem"
                     ]
+                  },
+                  "codigo_demo": {
+                    "type": "string",
+                    "description": "Código público do login simulado"
                   }
                 }
               }
@@ -49,6 +54,9 @@
         "responses": {
           "200": {
             "description": "Operação concluída"
+          },
+          "401": {
+            "description": "Sessão necessária"
           },
           "422": {
             "description": "Campos inválidos"

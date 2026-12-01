@@ -5,6 +5,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import RLock
@@ -12,6 +13,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from .dados import RAIZ, conteudo_csv, preparar
 from .plataforma import ATORES, CPF_DEMO, LOCAIS, TEMAS, TURNOS, Plataforma, Regra, exigir
+
+CODIGO_DEMO = os.environ.get("DEMO_LOGIN_CODE", "6060")
 
 ACOES = {
     "cadastro": ("Cadastrar idoso", ("familiar", "idoso", "cras"),
@@ -62,8 +65,11 @@ def contrato():
     paths = {
         "/api/config": {"get": {"summary": "Configuração da demonstração", "responses": {"200": respostas["200"]}}},
         "/api/login": {"post": {"summary": "Entrar com papel fictício", "requestBody": corpo_schema(
-            {"type": "object", "required": ["papel"], "properties": {"papel": {"type": "string", "enum": list(ATORES)}}}
-        ), "responses": {"200": respostas["200"], "422": respostas["422"]}}},
+            {"type": "object", "required": ["papel", "codigo_demo"], "properties": {
+                "papel": {"type": "string", "enum": list(ATORES)},
+                "codigo_demo": {"type": "string", "description": "Código público do login simulado"},
+            }}
+        ), "responses": {"200": respostas["200"], "401": respostas["401"], "422": respostas["422"]}}},
         "/api/municipios": {"get": {"summary": "Indicadores por município", "responses": {"200": respostas["200"]}}},
     }
     for nome, (titulo, papeis, obrigatorios, opcionais) in ACOES.items():
@@ -138,7 +144,7 @@ class Requisicao(BaseHTTPRequestHandler):
             self.json(contrato())
         elif caminho == "/api/config":
             self.json({"papeis": list(ATORES), "cpf": CPF_DEMO, "temas": sorted(TEMAS), "turnos": sorted(TURNOS),
-                       "locais": sorted(LOCAIS), "hoje": date.today().isoformat()})
+                       "locais": sorted(LOCAIS), "hoje": date.today().isoformat(), "codigo_demo": CODIGO_DEMO})
         elif caminho == "/api/municipios":
             uf = parse_qs(url.query).get("uf", [None])[0]
             self.json([m for m in self.server.municipios if not uf or m["uf"] == uf])
@@ -155,6 +161,7 @@ class Requisicao(BaseHTTPRequestHandler):
             if caminho == "/api/login":
                 papel = dados.get("papel")
                 exigir(isinstance(papel, str) and papel in ATORES, "Escolha um papel da demonstração.", 422)
+                exigir(dados.get("codigo_demo") == CODIGO_DEMO, "Confira o código de acesso da demonstração.", 401)
                 self.json({"token": self.server.sessao[papel], "papel": papel})
                 return
             acao = caminho.removeprefix("/api/")

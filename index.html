@@ -9,8 +9,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icone-192.png">
   <link rel="stylesheet" href="./tema.css">
-  <script src="./demo.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./demo.js?v=2" defer></script>
+  <script src="./app.js?v=2" defer></script>
 </head>
 <body>
   <header>
@@ -21,19 +21,32 @@
   </header>
   <main>
     <h1>Plataforma de Encontros</h1>
-    <p class="introducao">Demonstração acadêmica com identidades fictícias. Escolha um papel para simular o cadastro e a realização de um encontro. O cenário desta aba é independente.</p>
-    <p class="introducao"><a class="download" href="https://rede-saber-60-api-devmarquesx.onrender.com/">Abrir plataforma com API online</a></p>
+    <p class="introducao">Demonstração acadêmica com identidades fictícias. Escolha um papel para simular o cadastro e a realização de um encontro. <span id="modo-atual">O cenário desta aba é independente.</span></p>
+    <p class="introducao"><a id="alternar-modo" class="download" href="./?modo=api">Abrir plataforma com API online</a></p>
     <div class="grade">
       <section class="controles" aria-labelledby="titulo-sessao">
-        <h2 id="titulo-sessao">Sessão de demonstração</h2>
-        <label for="papel">Papel</label>
-        <select id="papel"></select>
-        <label for="acao">O que você quer fazer?</label>
-        <select id="acao"></select>
+        <h2 id="titulo-sessao">Login simulado</h2>
+        <form id="login-form" method="post" autocomplete="off">
+          <label for="cpf-login">Seu CPF</label>
+          <input id="cpf-login" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" aria-describedby="ajuda-login-cpf" required>
+          <p class="ajuda" id="ajuda-login-cpf">Validação no navegador. CPF fictício para praticar <strong id="exemplo-cpf">000.000.001-91</strong>.</p>
+          <label for="papel">Papel</label>
+          <select id="papel" required></select>
+          <label for="codigo-login">Código de acesso</label>
+          <input id="codigo-login" type="password" inputmode="numeric" maxlength="4" aria-describedby="ajuda-codigo" autocomplete="off" required>
+          <p class="ajuda" id="ajuda-codigo">Código da demonstração <strong id="exemplo-codigo">6060</strong>.</p>
+          <button id="entrar" type="submit" disabled>Entrar</button>
+          <button id="sair" class="secundario" type="button" hidden>Sair</button>
+        </form>
+        <div id="login-status" role="status" aria-live="polite"></div>
+        <div id="acoes-sessao" hidden>
+          <label for="acao">O que você quer fazer?</label>
+          <select id="acao"></select>
+          <button id="reiniciar" class="secundario" type="button">Reiniciar cenário</button>
+        </div>
         <button id="instalar" type="button" hidden>Instalar aplicativo</button>
-        <button id="reiniciar" class="secundario" type="button">Reiniciar cenário</button>
       </section>
-      <section class="painel" aria-labelledby="titulo-operacao">
+      <section class="painel" id="painel-operacao" aria-labelledby="titulo-operacao" hidden>
         <h2 id="titulo-operacao">Operação</h2>
         <noscript>Ative o JavaScript para usar a demonstração.</noscript>
         <form id="formulario"></form>

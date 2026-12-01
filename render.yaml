@@ -11,3 +11,5 @@ services:
     envVars:
       - key: TZ
         value: America/Sao_Paulo
+      - key: DEMO_LOGIN_CODE
+        value: "6060"

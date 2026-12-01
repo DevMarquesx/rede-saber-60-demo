@@ -1,5 +1,15 @@
 const $ = id => document.getElementById(id);
-const ses = { token: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "" };
+const modoServidor = document.body.hasAttribute("data-api");
+const modoOnline = !modoServidor && new URLSearchParams(window.location.search).get("modo") === "api";
+const apiBase = modoServidor ? window.location.origin : modoOnline ? "https://rede-saber-60-api-devmarquesx.onrender.com" : "";
+const storage = "rede-saber-sessao-v2:" + (apiBase ? "api" : "navegador");
+let codigoDemo = "6060";
+const vazio = () => ({ token: "", papel: "", perfil_id: "", pedido_id: "", par_id: "", encontro: "" });
+const ses = vazio();
+try { Object.assign(ses, JSON.parse(sessionStorage.getItem(storage))); } catch { /* Estado desta página. */ }
+function guardar() {
+  try { sessionStorage.setItem(storage, JSON.stringify(ses)); } catch { /* Estado desta página. */ }
+}
 const papeis = {
   familiar: "Familiar ou cuidador", idoso: "Pessoa idosa", cras: "Profissional do CRAS",
   escola: "Escola", coordenacao: "Coordenação", responsavel: "Responsável legal", triagem: "Equipe de triagem",
@@ -7,7 +17,7 @@ const papeis = {
 const rotulos = {
   perfil_id: "Identificador do perfil", pedido_id: "Identificador do pedido",
   par_id: "Identificador do pareamento", encontro: "Identificador do encontro",
-  cpf: "CPF sintético da demonstração", temas: "Saberes", turnos: "Turnos disponíveis",
+  cpf: "CPF da pessoa a cadastrar", temas: "Saberes", turnos: "Turnos disponíveis",
   municipio: "Município", distancia: "Distância máxima em km", experiencia: "Já participou de atividade semelhante",
   vinculo: "Vínculo", tema: "Tema do pedido", turno: "Turno", status: "Resultado da certidão",
   ativo: "Ativar", aprovado: "Aprovar sugestão", dia: "Data", local: "Local institucional",
@@ -24,7 +34,45 @@ function option(value, label = value) {
 }
 
 async function api(path, payload) {
-  return window.redeSaberDemo.api(path,payload,ses.token);
+  if (!apiBase) return window.redeSaberDemo.api(path, payload, ses.token);
+  const headers = {Accept: "application/json"};
+  if (payload !== undefined) {
+    headers["Content-Type"] = "application/json";
+    if (ses.token) headers.Authorization = "Bearer " + ses.token;
+  }
+  const resposta = await fetch(apiBase + path, {
+    headers,
+    ...(payload === undefined ? {} : {method:"POST",body:JSON.stringify(payload)}),
+  });
+  if (!(resposta.headers.get("Content-Type") || "").includes("application/json")) {
+    throw new Error("A API está iniciando. Aguarde um instante e tente novamente.");
+  }
+  const dados = await resposta.json();
+  if (resposta.status === 401 && path !== "/api/login") {
+    Object.assign(ses,vazio());
+    guardar();
+    atualizarSessao();
+    statusLogin(dados.erro || "Sua sessão expirou. Entre novamente.",true);
+  }
+  if (!resposta.ok) throw new Error(dados.erro || "A operação falhou.");
+  return dados;
+}
+
+function statusLogin(texto, erro = false) {
+  $("login-status").textContent = texto;
+  $("login-status").dataset.erro = erro;
+}
+
+function cpfValido(valor) {
+  const texto = valor.trim();
+  if (!/^(?:[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})$/.test(texto)) return false;
+  const digitos = texto.replace(/\D/g, "").split("").map(Number);
+  if (digitos.every(n => n === digitos[0])) return false;
+  for (const pos of [9, 10]) {
+    const soma = digitos.slice(0,pos).reduce((total,n,i)=>total+n*(pos+1-i),0);
+    if ((soma * 10 % 11) % 10 !== digitos[pos]) return false;
+  }
+  return true;
 }
 
 function mensagem(texto, erro = false) {
@@ -50,9 +98,12 @@ const percentual = new Intl.NumberFormat("pt-BR", {style:"percent", maximumFract
 function apresentar(acao, valor) {
   const idCampo = {cadastro:"perfil_id", publicar:"pedido_id", agendar:"encontro"}[acao];
   if (idCampo) ses[idCampo] = valor.id;
+  if (acao === "publicar") ses.par_id = ses.encontro = "";
+  guardar();
   if (acao === "sugerir") {
     const primeiro = valor[0];
     ses.par_id = primeiro?.id || "";
+    guardar();
     mensagem(valor.length ? `${valor.length} sugestão(ões) disponível(is).` : "Nenhum perfil elegível.");
     if (primeiro) mostrar([
       ["Pareamento", primeiro.id], ["Chance de continuidade", percentual.format(primeiro.probabilidade)],
@@ -108,8 +159,14 @@ function campo(nome, spec, obrigatorio, acao) {
     return wrapper;
   } else {
     input.type = spec.format === "date" ? "date" : spec.type === "number" ? "number" : "text";
-    input.value = ses[nome] || ({dia:config.hoje, distancia:"10", cpf:config.cpf})[nome] || "";
-    if (nome === "cpf") input.readOnly = true;
+    input.value = ses[nome] || ({dia:config.hoje, distancia:"10"})[nome] || "";
+    if (nome === "cpf") {
+      input.inputMode = "numeric";
+      input.autocomplete = "off";
+      input.placeholder = "000.000.000-00";
+      input.maxLength = 14;
+      input.setAttribute("aria-describedby","ajuda-cadastro-cpf");
+    }
     if (nome === "dia") input.min = config.hoje;
     if (spec.type === "number") {
       input.min = spec.minimum;
@@ -119,6 +176,13 @@ function campo(nome, spec, obrigatorio, acao) {
   }
   if (obrigatorio) input.required = true;
   wrapper.append(label, input);
+  if (nome === "cpf") {
+    const ajuda = document.createElement("p");
+    ajuda.id = "ajuda-cadastro-cpf";
+    ajuda.className = "ajuda";
+    ajuda.textContent = "O CPF digitado é validado no navegador. Para testar com um número fictício, digite " + config.cpf + ".";
+    wrapper.append(ajuda);
+  }
   return wrapper;
 }
 
@@ -128,7 +192,7 @@ function render() {
   const operacao = operacoes[caminho]?.post;
   const form = $("formulario");
   form.replaceChildren();
-  if (!operacao) return;
+  if (!ses.papel || !operacao) return;
   $("titulo-operacao").textContent = operacao.summary;
   const schema = operacao.requestBody.content["application/json"].schema;
   const avisos = {
@@ -144,10 +208,10 @@ function render() {
     form.append(p);
   }
   for (const [nome, spec] of Object.entries(schema.properties)) {
-    if (nome === "vinculo" && $("papel").value !== "familiar") continue;
+    if (nome === "vinculo" && ses.papel !== "familiar") continue;
     form.append(campo(nome, spec, schema.required.includes(nome), acao));
   }
-  const pedeAceite = (acao === "cadastro" && $("papel").value === "idoso") || acao === "confirmar";
+  const pedeAceite = (acao === "cadastro" && ses.papel === "idoso") || acao === "confirmar";
   if (pedeAceite) form.append(campo("aceite", {type:"boolean"}, true, acao));
   const enviar = document.createElement("button");
   enviar.type = "submit";
@@ -160,17 +224,30 @@ function render() {
       return;
     }
     const values = new FormData(form);
+    const cpf = form.elements.cpf;
+    if (cpf && !cpfValido(cpf.value)) {
+      mensagem("CPF inválido. Confira os 11 dígitos.", true);
+      cpf.focus();
+      return;
+    }
     const payload = {};
     for (const [nome, spec] of Object.entries(schema.properties)) {
       if (!form.elements[nome]) continue;
+      if (nome === "cpf") {
+        payload.cpf = config.cpf;
+        continue;
+      }
       payload[nome] = ({
         array: () => values.getAll(nome), boolean: () => form.elements[nome].checked,
         number: () => Number(values.get(nome)), string: () => String(values.get(nome)).trim(),
       })[spec.type]();
     }
     enviar.disabled = true;
+    const tokenDaOperacao = ses.token;
     try {
-      apresentar(acao, await api(caminho, payload));
+      const resultado = await api(caminho, payload);
+      if (cpf) cpf.value = "";
+      if (ses.papel && ses.token === tokenDaOperacao) apresentar(acao, resultado);
     } catch (erro) {
       mensagem(erro.message, true);
     } finally {
@@ -179,42 +256,101 @@ function render() {
   };
 }
 
-async function mudarPapel() {
-  $("formulario").replaceChildren();
+function atualizarSessao() {
+  const ativo = !!ses.papel;
+  $("acoes-sessao").hidden = !ativo;
+  $("painel-operacao").hidden = !ativo;
+  $("sair").hidden = !ativo;
+  $("entrar").textContent = ativo ? "Trocar papel" : "Entrar";
   $("acao").replaceChildren();
-  ses.token = "";
-  mensagem("");
-  const papel = $("papel").value;
-  try {
-    const login = await api("/api/login", {papel});
-    if ($("papel").value !== papel) return;
-    ses.token = login.token;
-    for (const [caminho, item] of Object.entries(operacoes)) {
-      const descricao = item.post?.description || "";
-      const roles = descricao.slice("Papéis da demo: ".length, -1).split(", ");
-      if (roles.includes(papel)) $("acao").append(option(caminho, item.post.summary));
-    }
-    render();
-  } catch (erro) {
-    mensagem(erro.message, true);
+  if (!ativo) {
+    $("formulario").replaceChildren();
+    return;
   }
+  for (const [caminho, item] of Object.entries(operacoes)) {
+    const descricao = item.post?.description || "";
+    if (!descricao.startsWith("Papéis da demo: ")) continue;
+    const perfis = descricao.slice("Papéis da demo: ".length,-1).split(", ");
+    if (perfis.includes(ses.papel)) $("acao").append(option(caminho,item.post.summary));
+  }
+  mensagem("");
+  render();
 }
+
+async function carregarDados() {
+  let contrato;
+  [config,municipios,contrato] = await Promise.all([api("/api/config"),api("/api/municipios"),api("/openapi.json")]);
+  municipios.sort((a,b)=>a.municipio.localeCompare(b.municipio,"pt-BR"));
+  operacoes = contrato.paths;
+  $("exemplo-cpf").textContent = config.cpf;
+  codigoDemo = config.codigo_demo || "6060";
+  $("exemplo-codigo").textContent = codigoDemo;
+}
+
+async function entrar(papel, codigo) {
+  const login = await api("/api/login", {papel,codigo_demo:codigo});
+  if (login.nova_sessao) Object.assign(ses,vazio());
+  if (!apiBase) Object.assign(ses,window.redeSaberDemo.ids());
+  ses.token = login.token;
+  ses.papel = login.papel;
+  guardar();
+  $("papel").value = ses.papel;
+  statusLogin("Sessão ativa como " + papeis[ses.papel] + ".");
+  atualizarSessao();
+}
+
+$("login-form").onsubmit = async event => {
+  event.preventDefault();
+  const cpf = $("cpf-login");
+  const codigo = $("codigo-login");
+  if (!cpfValido(cpf.value)) {
+    statusLogin("CPF inválido. Confira os 11 dígitos.",true);
+    cpf.focus();
+    return;
+  }
+  const botao = $("entrar");
+  botao.disabled = true;
+  try {
+    if (!operacoes) await carregarDados();
+    if (codigo.value !== codigoDemo) {
+      statusLogin("Confira o código de acesso da demonstração.",true);
+      codigo.focus();
+      return;
+    }
+    await entrar($("papel").value,codigo.value);
+    $("papel").value = ses.papel;
+    cpf.value = "";
+    codigo.value = "";
+    $("acao").focus();
+  } catch (erro) {
+    statusLogin(erro.message,true);
+  } finally {
+    botao.disabled = false;
+  }
+};
 
 async function iniciar() {
+  const modo = $("alternar-modo");
+  if (modoOnline && modo) {
+    modo.href = "./";
+    modo.textContent = "Abrir demonstração no navegador";
+    $("modo-atual").textContent = "Nesta versão, as operações usam a API online.";
+  }
+  $("papel").append(...Object.entries(papeis).map(item=>option(...item)));
+  $("acao").onchange = () => { mensagem(""); render(); };
+  const botao = $("entrar");
+  botao.disabled = true;
+  if (apiBase) statusLogin("Conectando à API...");
   try {
-    let contrato;
-    [config, municipios, contrato] = await Promise.all([api("/api/config"), api("/api/municipios"), api("/openapi.json")]);
-    operacoes = contrato.paths;
-    municipios.sort((a,b) => a.municipio.localeCompare(b.municipio,"pt-BR"));
-    $("papel").append(...Object.entries(papeis).map(item => option(...item)));
-    $("papel").onchange = mudarPapel;
-    $("acao").onchange = () => { mensagem(""); render(); };
-    await mudarPapel();
+    await carregarDados();
+    if (ses.papel && ses.token) await entrar(ses.papel,codigoDemo);
+    else statusLogin("");
   } catch (erro) {
-    mensagem("Não foi possível abrir a demonstração. " + erro.message, true);
+    statusLogin(erro.message,true);
+  } finally {
+    botao.disabled = false;
   }
 }
-
 let convite;
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
@@ -225,11 +361,27 @@ $("instalar").onclick = async () => {
   if (convite) await convite.prompt();
   $("instalar").hidden = true;
 };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
-Object.assign(ses,window.redeSaberDemo.ids());
+if ("serviceWorker" in navigator) navigator.serviceWorker.register(modoServidor ? "/sw.js" : "./sw.js").catch(() => {});
+
+async function encerrarSessao() {
+  if (apiBase && ses.token) {
+    try {
+      await api("/api/reiniciar",{});
+    } catch {
+      // Encerra o acesso neste navegador mesmo se a sessão já expirou.
+    }
+  } else if (!apiBase) {
+    window.redeSaberDemo.reiniciar();
+  }
+  Object.assign(ses,vazio());
+  guardar();
+  $("login-form").reset();
+  atualizarSessao();
+  statusLogin("Sessão encerrada.");
+  $("cpf-login").focus();
+}
+$("sair").onclick = encerrarSessao;
 $("reiniciar").onclick = () => {
-  if (!window.confirm("Reiniciar o cenário fictício desta aba?")) return;
-  window.redeSaberDemo.reiniciar();
-  window.location.reload();
+  if (window.confirm("Reiniciar este cenário fictício?")) return encerrarSessao();
 };
 iniciar();
