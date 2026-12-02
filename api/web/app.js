@@ -175,6 +175,8 @@ function mensagem(texto, erro = false) {
 }
 
 function mostrarConfirmacaoPendente() {
+  $("titulo-operacao").textContent = "Cadastro enviado";
+  $("formulario").replaceChildren();
   mensagem("Cadastro enviado. Agora a pessoa idosa precisa confirmar.");
   $("continuar-idoso").hidden = false;
 }
@@ -311,6 +313,7 @@ function campo(nome, spec, obrigatorio, acao) {
   const titulo = rotulos[nome] || nome;
   if (spec.type === "array") {
     const set = document.createElement("fieldset");
+    set.className = "escolhas-cadastro";
     const legend = document.createElement("legend");
     legend.textContent = titulo;
     set.append(legend);
@@ -321,7 +324,6 @@ function campo(nome, spec, obrigatorio, acao) {
       caixa.type = "checkbox";
       caixa.name = nome;
       caixa.value = valor;
-      caixa.checked = valor === "Leitura" || valor === "Tarde";
       label.append(caixa, valor);
       set.append(label);
     }
@@ -434,6 +436,7 @@ function mostrarEscola() {
 }
 
 function render() {
+  atualizarAtalhos();
   const cadastroProprio = modoAcesso === "cadastro";
   const entrada = modoAcesso === "entrar";
   const caminho = cadastroProprio ? rotaCadastroIdoso : $("acao").value;
@@ -465,17 +468,16 @@ function render() {
   const operacao = operacoes[caminho]?.post;
   const form = $("formulario");
   form.replaceChildren();
+  form.noValidate = acao === "cadastro";
   if (!papel) return;
   if (!operacao) {
     $("titulo-operacao").textContent = "Comece pelo cadastro";
-    mensagem("Em Papel, escolha Pessoa idosa ou Familiar ou cuidador para fazer o cadastro.");
+    mensagem("Abra Trocar papel e escolha Pessoa idosa ou Familiar ou cuidador para começar o cadastro.");
     return;
   }
   $("titulo-operacao").textContent = titulos[caminho] || operacao.summary;
   const schema = operacao.requestBody.content["application/json"].schema;
   const avisos = {
-    cadastro: papel === "idoso" ? "Informe seu nome para identificação e escolha uma senha para acessar sua conta." :
-      "Preencha os dados com a pessoa idosa. Ela usará o CPF e a senha escolhida aqui para confirmar o cadastro.",
     confirmar: "Marque a caixa e confirme seu cadastro para abrir o mapa de escolas.",
     saude: "O IVCF-20 é opcional e serve para ajustes de acessibilidade. Deixe a opção desmarcada para revogar.",
     autorizar: "O programa usa turma e autorização para organizar um encontro supervisionado. Deixe a opção desmarcada para revogar.",
@@ -490,25 +492,32 @@ function render() {
     .filter(nome=>Object.hasOwn(schema.properties,nome)).map(nome=>[nome,schema.properties[nome]]) :
     Object.entries(schema.properties);
   const pedeAceite = (acao === "cadastro" && papel === "idoso") || ["confirmar","reativar"].includes(acao);
+  const cadastro = acao === "cadastro" ? prepararEtapas(form, papel) : null;
+  const proximoPainel = (nome) => cadastro ? cadastro.conteudo(nome) : form;
   for (const [nome, spec] of campos) {
     if (nome === "vinculo" && papel !== "familiar") continue;
     if (nome === "aceite" && !pedeAceite) continue;
-    if (["confirmar","reativar"].includes(acao) && nome === "perfil_id" && ses.perfil_id) {
+    if (["perfil_id","pedido_id","par_id","encontro"].includes(nome) && ses[nome]) {
       const perfil = document.createElement("input");
       perfil.type = "hidden";
       perfil.name = nome;
-      perfil.value = ses.perfil_id;
+      perfil.value = ses[nome];
       form.append(perfil);
       continue;
     }
-    form.append(campo(nome, spec, schema.required.includes(nome) || nome === "escola_id", acao));
-    if (nome === "senha") form.append(campo("repetir_senha",spec,true,acao));
+    const destino = proximoPainel(nome);
+    destino.append(campo(nome, spec, schema.required.includes(nome) || nome === "escola_id", acao));
+    if (nome === "senha") destino.append(campo("repetir_senha",spec,true,acao));
   }
   const enviar = document.createElement("button");
   enviar.type = "submit";
   enviar.textContent = ({cadastro:"Enviar cadastro",confirmar:"Confirmar cadastro",reativar:"Reativar participação",
-    publicar:"Publicar pedido",agendar:"Marcar encontro"})[acao] || "Executar";
-  form.append(enviar);
+    publicar:"Publicar pedido",agendar:"Marcar encontro",certidao:"Salvar situação da certidão",
+    sugerir:"Buscar sugestões",autorizar:"Salvar decisão",aprovar:"Salvar decisão",
+    presenca:"Salvar presença",consultar:"Ver perfil",saude:"Salvar preferência de saúde",
+    retirar:"Retirar participação",revogar_vinculo:"Desfazer vínculo"})[acao] || "Confirmar";
+  if (cadastro) cadastro.adicionarBotoes(enviar);
+  else form.append(enviar);
   if (acao === "publicar" && form.elements.escola_id) {
     const municipio = form.elements.municipio;
     const seletor = form.elements.escola_id;
@@ -537,6 +546,7 @@ function render() {
   }
   form.onsubmit = async event => {
     event.preventDefault();
+    if (cadastro && !cadastro.prontoParaEnviar()) return;
     if (pedeAceite && !form.elements.aceite.checked) {
       mensagem("Confirme a leitura e sua decisão para prosseguir.", true);
       return;
@@ -589,6 +599,131 @@ function render() {
       enviar.disabled = false;
     }
   };
+}
+
+function prepararEtapas(form, papel) {
+  const etapas = [
+    {nome:"Conta", titulo:"Dados de acesso", texto:papel === "idoso" ?
+      "Você usará o CPF e a senha para entrar de novo." :
+      "Preencha com a pessoa idosa. Ela usará o CPF e a senha para confirmar o cadastro."},
+    {nome:"Saberes", titulo:"O que você quer compartilhar?", texto:"Escolha pelo menos um tema e um turno."},
+    {nome:"Local", titulo:"Onde você quer participar?", texto:"Defina a cidade e até que distância você pode ir."},
+  ];
+  let atual = 0;
+  const progresso = document.createElement("ol");
+  progresso.className = "progresso-cadastro";
+  progresso.setAttribute("aria-label","Etapas do cadastro");
+  const secoes = etapas.map(({nome,titulo,texto}) => {
+    const passo = document.createElement("li");
+    passo.textContent = nome;
+    progresso.append(passo);
+    const painel = document.createElement("section");
+    painel.className = "etapa-cadastro";
+    const h = document.createElement("h3");
+    h.textContent = titulo;
+    h.tabIndex = -1;
+    const p = document.createElement("p");
+    p.className = "ajuda";
+    p.textContent = texto;
+    painel.append(h,p);
+    return painel;
+  });
+  form.append(progresso,...secoes);
+  const rodape = document.createElement("div");
+  rodape.className = "controles-etapa";
+  const voltar = document.createElement("button");
+  voltar.type = "button";
+  voltar.className = "secundario";
+  voltar.textContent = "Voltar";
+  let enviar, textoFinal;
+
+  function mostrarEtapa(focar = false) {
+    secoes.forEach((painel,i) => { painel.hidden = i !== atual; });
+    [...progresso.children].forEach((passo,i) => {
+      if (i === atual) passo.setAttribute("aria-current","step");
+      else passo.removeAttribute("aria-current");
+      passo.classList.toggle("concluida",i < atual);
+    });
+    voltar.hidden = atual === 0;
+    enviar.textContent = atual < etapas.length - 1 ? "Continuar" : textoFinal;
+    if (focar) {
+      mensagem("");
+      secoes[atual].querySelector("h3").focus();
+    }
+  }
+  voltar.onclick = () => { atual -= 1; mostrarEtapa(true); };
+  return {
+    conteudo(nome) {
+      if (["temas","turnos","experiencia"].includes(nome)) return secoes[1];
+      if (["municipio","distancia","aceite"].includes(nome)) return secoes[2];
+      return secoes[0];
+    },
+    adicionarBotoes(botao) {
+      enviar = botao;
+      textoFinal = botao.textContent;
+      rodape.append(voltar,botao);
+      form.append(rodape);
+      mostrarEtapa();
+    },
+    prontoParaEnviar() {
+      const painel = secoes[atual];
+      for (const controle of painel.querySelectorAll("input,select")) {
+        if (!controle.reportValidity()) return false;
+      }
+      if (atual === 0 && !cpfValido(form.elements.cpf.value)) {
+        mensagem("CPF inválido. Confira os 11 dígitos.",true);
+        form.elements.cpf.focus();
+        return false;
+      }
+      if (atual === 0 && form.elements.senha.value !== form.elements.repetir_senha.value) {
+        mensagem("As duas senhas precisam ser iguais.",true);
+        form.elements.repetir_senha.focus();
+        return false;
+      }
+      if (atual === 1 && ["temas","turnos"].some(nome=>!painel.querySelector(`[name="${nome}"]:checked`))) {
+        mensagem("Escolha pelo menos um tema e um turno para continuar.",true);
+        return false;
+      }
+      if (atual === etapas.length - 1) return true;
+      atual += 1;
+      mostrarEtapa(true);
+      return false;
+    },
+  };
+}
+
+function atualizarAtalhos() {
+  const seletor = $("acao");
+  const principais = [], conta = [];
+  for (const item of seletor.options) {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.dataset.acao = item.value;
+    botao.textContent = item.textContent;
+    botao.setAttribute("aria-pressed",String(item.value === seletor.value));
+    botao.onclick = () => {
+      if (seletor.disabled || item.value === seletor.value) return;
+      seletor.value = item.value;
+      seletor.dispatchEvent(new Event("change"));
+      const titulo = ["titulo-escolas","titulo-escola-confirmacao","titulo-operacao"]
+        .map($).find(h=>!h.closest("section").hidden);
+      titulo?.focus();
+    };
+    if (ses.papel === "idoso" && ["/api/consultar","/api/revogar_vinculo","/api/retirar","/api/saude"].includes(item.value)) {
+      conta.push(botao);
+    } else {
+      principais.push(botao);
+    }
+  }
+  $("atalhos-operacao").replaceChildren(...principais);
+  $("atalhos-conta").replaceChildren(...conta);
+  $("mais-acoes").hidden = !conta.length;
+  if (!conta.length) $("mais-acoes").open = false;
+  const papel = ses.papel && !modoAcesso ? ses.papel : "";
+  $("titulo-papeis").textContent = papel ? "Trocar papel · " + papeis[papel] : "Acessar como familiar, escola ou equipe";
+  for (const botao of $("lista-papeis").children) {
+    botao.setAttribute("aria-pressed",String(botao.dataset.papel === papel));
+  }
 }
 
 function atualizarSessao() {
@@ -702,6 +837,22 @@ function iniciar() {
   seletor.disabled = false;
   seletor.value = Object.hasOwn(papeis,ses.papel) ? ses.papel : "";
   seletor.onchange = mudarPapel;
+  $("lista-papeis").replaceChildren(...Object.entries(papeis).map(([valor,rotulo]) => {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = rotulo;
+    botao.dataset.papel = valor;
+    botao.onclick = async () => {
+      if (seletor.disabled) return;
+      seletor.value = valor;
+      $("trocar-papel").open = false;
+      await mudarPapel();
+      const titulo = ["titulo-entrada","titulo-operacao","titulo-escolas","titulo-escola-confirmacao"]
+        .map($).find(h=>!h.closest("section").hidden);
+      titulo?.focus();
+    };
+    return botao;
+  }));
   $("abrir-entrada").onclick = () => abrirEntrada();
   $("abrir-cadastro-idoso").onclick = abrirCadastroIdoso;
   $("entrada-cadastro").onclick = abrirCadastroIdoso;

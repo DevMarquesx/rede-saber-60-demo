@@ -307,3 +307,119 @@
   .plataforma #resumo { grid-template-columns: minmax(0, 1fr); }
   .plataforma #resumo dd:not(:last-child) { padding-bottom: .4rem; border-bottom: 1px solid var(--borda); }
 }
+
+.plataforma :is(#trocar-papel, #mais-acoes, .opcoes-origem details) summary {
+  cursor: pointer;
+  color: var(--vinho);
+  padding: .65rem .1rem;
+  font-weight: 650;
+}
+.plataforma summary:focus-visible {
+  outline: .19rem solid var(--terracota);
+  outline-offset: .18rem;
+}
+.plataforma #lista-papeis,
+.plataforma #atalhos-operacao,
+.plataforma #atalhos-conta {
+  display: grid;
+  gap: .4rem;
+}
+.plataforma :is(#lista-papeis, #atalhos-operacao, #atalhos-conta) button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+  margin: 0;
+  padding: .52rem .65rem;
+  text-align: left;
+  color: var(--vinho);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: .96rem;
+  line-height: 1.25;
+}
+.plataforma :is(#lista-papeis, #atalhos-operacao, #atalhos-conta) button::after { content: "›"; font-size: 1.25rem; }
+.plataforma :is(#lista-papeis, #atalhos-operacao, #atalhos-conta) button:hover { background: #fcf3e7; }
+.plataforma :is(#lista-papeis, #atalhos-operacao, #atalhos-conta) button[aria-pressed="true"] {
+  background: var(--papel);
+  border-color: #c29ba8;
+  box-shadow: inset .22rem 0 #9a4a61;
+}
+.plataforma #atalhos-operacao:empty { display: none; }
+.plataforma .progresso-cadastro {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: .55rem;
+  margin: 0 0 1.4rem;
+  padding: 0;
+}
+.progresso-cadastro li {
+  padding: .5rem .05rem 0;
+  border-top: .22rem solid var(--borda);
+  color: var(--suave);
+  font-size: .94rem;
+}
+.progresso-cadastro li.concluida { border-color: #b48b9f; }
+.progresso-cadastro li[aria-current="step"] {
+  border-color: var(--terracota);
+  color: var(--vinho);
+  font-weight: 750;
+}
+.etapa-cadastro h3 {
+  margin: 0 0 .45rem;
+  font: bold 1.53rem/1.16 var(--serifa);
+  color: var(--vinho);
+}
+.etapa-cadastro h3:focus-visible {
+  outline: .13rem solid var(--terracota);
+  outline-offset: .22rem;
+}
+.plataforma .escolhas-cadastro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.plataforma .escolhas-cadastro legend { padding: 0 0 .3rem; }
+.plataforma .escolhas-cadastro label {
+  align-items: center;
+  margin: 0;
+  padding: .5rem .8rem;
+  min-height: 2.75rem;
+  border: 1px solid #a68c9a;
+  border-radius: 1.5rem;
+  cursor: pointer;
+}
+.plataforma .escolhas-cadastro label:has(input:checked) {
+  background: #f4e9ee;
+  border-color: var(--musgo);
+  font-weight: 650;
+}
+.plataforma .controles-etapa {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-top: 1.3rem;
+  border-top: 1px solid var(--borda);
+}
+.plataforma .controles-etapa button[type=submit] { margin-left: auto; }
+.plataforma .opcoes-origem {
+  display: grid;
+  gap: .35rem;
+  margin: .75rem 0;
+}
+.plataforma .opcoes-origem > button { justify-self: start; margin: 0; }
+.plataforma .opcoes-origem details {
+  border-bottom: 1px solid var(--borda);
+  padding-bottom: .15rem;
+}
+.plataforma .opcoes-origem details select { margin-bottom: .75rem; }
+@media (max-width: 52rem) {
+  .plataforma #atalhos-operacao,
+  .plataforma #lista-papeis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}

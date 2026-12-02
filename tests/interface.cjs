@@ -69,14 +69,18 @@ async function executar() {
   const texto = seletor => js(`document.querySelector(${JSON.stringify(seletor)}).textContent`);
   const set = (id,valor)=>js(`document.getElementById(${JSON.stringify(id)}).value=${JSON.stringify(valor)}`);
   async function papel(valor) {
-    await set("papel",valor);
-    await js('document.querySelector("#papel").dispatchEvent(new Event("change"))');
+    await js('document.querySelector("#trocar-papel").open = true');
+    await clicar(`#lista-papeis [data-papel="${valor}"]`);
     await esperar("papel " + valor,()=>js('!document.querySelector("#papel").disabled && !document.querySelector("#acoes-sessao").hidden'));
   }
   async function acao(nome) {
     await esperar("ação " + nome,()=>temAcao(nome));
-    await set("acao",nome);
-    await js(`${seletorAcao}.dispatchEvent(new Event("change"))`);
+    await js(`(() => {
+      const botao = [...document.querySelectorAll("button[data-acao]")].find(b=>b.dataset.acao===${JSON.stringify(nome)});
+      const menu = botao.closest("details");
+      if (menu) menu.open = true;
+      botao.click();
+    })()`);
   }
   const aguardarMensagem = mensagem => esperar(mensagem,async ()=>(await texto("#mensagem")).includes(mensagem));
   const clicar = seletor => js(`document.querySelector(${JSON.stringify(seletor)}).click()`);
@@ -102,6 +106,21 @@ async function executar() {
   await enviar("Input.insertText",{text:cpf});
   const cpfFormatado = await js('document.querySelector("#campo-cpf").value');
   assert.match(cpfFormatado,/^\d{3}\.\d{3}\.\d{3}-\d{2}$/);
+  const etapa = () => texto('.progresso-cadastro [aria-current="step"]');
+  assert.equal(await etapa(),"Conta");
+  assert.equal(await js('document.querySelector("[name=temas]").closest(".etapa-cadastro").hidden'),true);
+  await submit();
+  assert.equal(await etapa(),"Saberes");
+  await submit();
+  await aguardarMensagem("Escolha pelo menos um tema e um turno");
+  await clicar(".controles-etapa button[type=button]");
+  assert.equal(await etapa(),"Conta");
+  assert.equal(await js('document.querySelector("#campo-cpf").value'),cpfFormatado);
+  await submit();
+  await clicar('[name=temas][value=Leitura]');
+  await clicar('[name=turnos][value=Tarde]');
+  await submit();
+  assert.equal(await etapa(),"Local");
   await submit();
   await aguardarMensagem("Agora a pessoa idosa precisa confirmar");
   await clicar("#continuar-idoso");
@@ -126,6 +145,7 @@ async function executar() {
   await clicar("#usar-localizacao");
   await esperar("localização",async ()=>(await texto("#origem-status")).includes("localização do aparelho"));
   assert.match(await texto("#escola-mais-proxima"),/Mais próxima/);
+  await clicar("#ajustar-origem > summary");
   await set("endereco-cep","123");
   await clicar("#buscar-cep");
   assert.match(await texto("#cep-status"),/8 números/);
