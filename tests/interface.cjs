@@ -221,6 +221,15 @@ async function executar() {
   assert.ok(detalhes.includes("14:30 (Brasília)"));
   assert.ok(detalhes.includes(nome));
   assert.match(detalhes,/Código do encontro[\da-f-]{36}/i);
+  await enviar("Page.navigate",{url:new URL("/observatorio.html",destino).href});
+  await esperar("indicadores do Observatório",()=>js('Boolean(document.querySelector("#tabela tbody tr"))'));
+  assert.match(await texto("#tabela thead"),/Fora da escola/);
+  await set("ordem","foraEscola");
+  await js('document.getElementById("ordem").dispatchEvent(new Event("change"))');
+  const taxas = await js(`[...document.querySelectorAll("#tabela tbody tr")].map(linha =>
+    Number(linha.cells[4].textContent.replace("%","").replace(",",".")))`);
+  assert.equal(taxas.length,450);
+  assert.ok(taxas.every((valor,i)=>Number.isFinite(valor) && (!i || valor <= taxas[i-1])));
   console.log("Cadastro, consentimento, GPS, CEP, endereço, distância, escola, aprovações e agendamento verificados em",url);
 }
 

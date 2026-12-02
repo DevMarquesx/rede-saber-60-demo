@@ -204,7 +204,7 @@ def validar_campos(dados, obrigatorios, opcionais=()):
 
 def contrato_online():
     spec = contrato()
-    spec["info"]["version"] = "1.3.0"
+    spec["info"]["version"] = "1.4.0"
     spec["info"]["description"] = (
         "A pessoa idosa entra com CPF e senha. Os papéis institucionais usam o token do cenário."
     )

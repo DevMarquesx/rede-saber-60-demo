@@ -73,7 +73,7 @@
       </select>
     </label>
     <label>Ordenar tabela
-      <select id="ordem"><option value="idosos">Pessoas com 60+</option><option value="internet">Carência de internet para alunos</option><option value="idhm">Menor IDHM</option></select>
+      <select id="ordem"><option value="idosos">Pessoas com 60+</option><option value="foraEscola">Maior percentual fora da escola (6 a 14 anos)</option><option value="internet">Carência de internet para alunos</option><option value="idhm">Menor IDHM (2010)</option></select>
     </label>
   </section>
 
@@ -87,6 +87,7 @@
   </section>
 
   <p class="aviso">A população de 60 anos ou mais usa o Censo 2022 do <a href="https://sidra.ibge.gov.br/tabela/9514">IBGE</a>. O percentual de escolas públicas sem internet para alunos mede carência de infraestrutura entre as escolas que responderam ao Censo Escolar 2025. O IDHM municipal de referência é de 2010, do <a href="https://www.ipea.gov.br/portal/categorias/45-todas-as-noticias/noticias/3702-ipea-pnud-e-fjp-lancam-atlas-do-desenvolvimento">Atlas Brasil</a>, com valores extraídos do material de apoio. O mapa indica as posições obtidas do OpenStreetMap e as aproximadas pelo centro municipal.</p>
+  <p class="aviso"><strong>Vulnerabilidade educacional.</strong> Para identificar municípios com maior exclusão escolar, ordene a tabela pelo percentual de pessoas de 6 a 14 anos fora da escola. O indicador é 100% menos a taxa de frequência escolar bruta do Censo 2022, calculada pelo IBGE a partir da amostra. Ele mede acesso à escola. <a href="https://sidra.ibge.gov.br/tabela/10056">Fonte: IBGE, tabela SIDRA 10056.</a></p>
   <section class="mapa-wrap" id="mapaWrap">
     <canvas id="canvas" aria-label="Mapa das escolas" role="img"></canvas>
     <div id="dica"></div>
@@ -436,6 +437,8 @@ function atualizar() {
 
   const taxaInternet = m => m.escolas_publicas_respostas_internet ? m.escolas_publicas_sem_internet_alunos / m.escolas_publicas_respostas_internet : -1;
   const criterios = {
+    foraEscola: (a, b) => (b.pct_fora_escola_6_a_14_2022 ?? -1) - (a.pct_fora_escola_6_a_14_2022 ?? -1)
+      || String(a.municipio).localeCompare(String(b.municipio), 'pt-BR'),
     internet: (a, b) => taxaInternet(b) - taxaInternet(a) || b.escolas_publicas - a.escolas_publicas,
     idhm: (a, b) => (a.idhm ?? Infinity) - (b.idhm ?? Infinity) || b.populacao_60_mais - a.populacao_60_mais,
     idosos: (a, b) => b.populacao_60_mais - a.populacao_60_mais,
@@ -447,6 +450,7 @@ function atualizar() {
       <td>${escapar(m.uf)}</td>
       <td class="num">${fmt(m.populacao_60_mais)}</td>
       <td class="num">${fmtPct(m.pct_60_mais)}</td>
+      <td class="num">${m.pct_fora_escola_6_a_14_2022 == null ? '–' : fmtPct(m.pct_fora_escola_6_a_14_2022)}</td>
       <td class="num">${fmt(m.escolas_total)}</td>
       <td class="num">${fmt(m.escolas_publicas)}</td>
       <td class="num">${m.escolas_publicas_respostas_internet ? fmtPct(100 * m.escolas_publicas_sem_internet_alunos / m.escolas_publicas_respostas_internet) : '-'}</td>
@@ -458,6 +462,7 @@ function atualizar() {
       <thead><tr>
         <th>Município</th><th>UF</th>
         <th class="num">Pessoas 60+</th><th class="num">% 60+</th>
+        <th class="num">Fora da escola (6–14 anos, 2022)</th>
         <th class="num">Escolas</th><th class="num">Públicas</th><th class="num">Sem internet para alunos</th><th class="num">IDHM (2010)</th>
       </tr></thead>
       <tbody>${corpo}</tbody>

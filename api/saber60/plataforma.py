@@ -85,9 +85,14 @@ class Plataforma:
         self.pesos, self.metricas = treinar()
 
     def auditar(self, ator, operacao, registro, campos):
+        perfil = next(iter(self.perfis), None)
+        identificador = ATORES[ator]
+        if perfil and self.contas_externas:
+            identificador = perfil if ator == "idoso" else f"{perfil}:{identificador}"
         for campo in campos:
             self.auditoria.append({
-                "ator": ATORES[ator], "operacao": operacao, "registro": registro,
+                "ator": ATORES[ator], "ator_id": identificador, "papel": ator,
+                "operacao": operacao, "registro": registro,
                 "campo": campo, "quando": agora(),
             })
 

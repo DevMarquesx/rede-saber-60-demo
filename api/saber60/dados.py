@@ -2,6 +2,7 @@
 
 from collections import Counter
 import csv
+from decimal import Decimal
 from functools import lru_cache
 import io
 import json
@@ -60,10 +61,20 @@ def preparar():
         idhm = {m["codigo_municipio"]: float(m["idhm"]) if m["idhm"] else None for m in csv.DictReader(arquivo)}
     with (RAIZ / "dados" / "populacao_60_a_64_norte.csv").open(encoding="utf-8-sig", newline="") as arquivo:
         grupo_60_64 = {m["codigo_municipio"]: int(m["populacao_60_a_64"]) for m in csv.DictReader(arquivo)}
+    with (RAIZ / "dados" / "frequencia_escolar_2022_norte.csv").open(encoding="utf-8", newline="") as arquivo:
+        frequencia_escolar = {}
+        for linha in csv.DictReader(arquivo):
+            codigo = linha["codigo_municipio"]
+            taxa = Decimal(linha["pct_frequencia_escolar_6_a_14_2022"])
+            if codigo in frequencia_escolar or not taxa.is_finite() or not 0 <= taxa <= 100:
+                raise ValueError(f"Frequência escolar inválida ou duplicada para {codigo}.")
+            frequencia_escolar[codigo] = taxa
     if codigos != idhm.keys():
         raise ValueError("O recorte do IDHM e o Censo têm códigos municipais diferentes.")
     if codigos != grupo_60_64.keys():
         raise ValueError("A faixa de 60 a 64 anos não cobre os municípios do Censo.")
+    if codigos != frequencia_escolar.keys():
+        raise ValueError("A frequência escolar e o Censo têm códigos municipais diferentes.")
     for municipio in municipios:
         codigo = municipio["codigo_municipio"]
         populacao = int(municipio["populacao_total"])
@@ -83,6 +94,7 @@ def preparar():
             escolas_publicas_sem_internet_alunos=acesso[codigo],
             escolas_publicas_respostas_internet=respondentes[codigo],
             idhm=idhm[codigo],
+            pct_fora_escola_6_a_14_2022=float(100 - frequencia_escolar[codigo]),
         )
     return municipios, escolas, malha
 

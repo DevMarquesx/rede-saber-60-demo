@@ -141,6 +141,10 @@ class FluxoAPI(unittest.TestCase):
         for m in municipios:
             self.assertLessEqual(m["populacao_65_mais"], m["populacao_60_mais"])
             self.assertAlmostEqual(m["pct_60_mais"], m["populacao_60_mais"] / m["populacao_total"] * 100, places=2)
+            self.assertGreaterEqual(m["pct_fora_escola_6_a_14_2022"], 0)
+            self.assertLessEqual(m["pct_fora_escola_6_a_14_2022"], 100)
+        belem = next(m for m in municipios if m["codigo_municipio"] == "1501402")
+        self.assertEqual(belem["pct_fora_escola_6_a_14_2022"], 1.92)
 
     def test_login_depois_de_reiniciar_o_servidor(self):
         cpf = "000.000.002-72"

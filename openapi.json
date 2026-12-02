@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Rede Saber 60+ · API do MVP",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Contrato HTTP da Plataforma de Encontros."
   },
   "paths": {

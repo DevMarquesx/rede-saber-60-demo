@@ -29,6 +29,7 @@ function lerTabelaCSV(texto) {
     "lat", "lon", "populacao_total", "populacao_65_mais", "pct_65_mais", "populacao_60_mais", "pct_60_mais",
     "escolas_total", "escolas_publicas", "escolas_privadas", "escolas_coord_exata",
     "escolas_publicas_sem_internet_alunos", "escolas_publicas_respostas_internet", "idhm",
+    "pct_fora_escola_6_a_14_2022",
   ]);
   return registros.map(valores => Object.fromEntries(colunas.map((chave, i) => {
     const valor = valores[i] ?? "";

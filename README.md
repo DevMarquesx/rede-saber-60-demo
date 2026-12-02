@@ -14,6 +14,8 @@ Publique um pedido para a escola escolhida e registre a certidão na triagem. Co
 
 O painel usa os grupos de 60 a 64 e de 65 anos ou mais da [tabela 9514 do Censo 2022](https://sidra.ibge.gov.br/tabela/9514). O IDHM municipal de 2010 vem do Atlas Brasil via material de apoio. O indicador de internet mede infraestrutura entre as escolas públicas com resposta válida ao Censo Escolar 2025. O modelo de continuidade foi avaliado em pares sintéticos.
 
+A vulnerabilidade educacional é medida pelo percentual de pessoas de 6 a 14 anos fora da escola, calculado como 100% menos a taxa de frequência escolar bruta do Censo 2022 ([IBGE, tabela SIDRA 10056](https://sidra.ibge.gov.br/tabela/10056)). A extração cobre os 450 municípios e pode ser atualizada com `python -m scripts.coletar_frequencia`. O indicador descreve acesso à escola. Pobreza monetária e outras dimensões exigem indicadores próprios.
+
 ## API Python na nuvem
 
 [OpenAPI](https://rede-saber-60-api-devmarquesx.onrender.com/openapi.json) · [Status](https://rede-saber-60-api-devmarquesx.onrender.com/healthz)
