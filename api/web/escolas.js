@@ -11,6 +11,93 @@ window.redeSaberEscolas = (() => {
   const normalizar = valor => valor.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase().trim();
   let conjuntos, carga, contexto, origem, escolhida;
   let ranking = [], resultados = [], limite = passo, geracaoLocal = 0;
+  let geracaoEndereco = 0, geracaoCep = 0;
+
+  function invalidarEndereco() {
+    geracaoEndereco += 1;
+    geracaoCep += 1;
+    el("endereco-resultados").replaceChildren();
+    // Uma origem digitada deixa de valer assim que o usuário edita o endereço.
+    if (origem?.endereco) {
+      geracaoLocal += 1;
+      adotarOrigem(null);
+      status("origem-status","Endereço alterado. Localize e confirme o novo ponto de partida.");
+    }
+    status("endereco-status","");
+    status("cep-status","");
+  }
+
+  async function buscarCep() {
+    const cep = el("endereco-cep").value.replace(/\D/g,"");
+    if (cep.length !== 8) {
+      status("cep-status","Digite os 8 números do CEP.",true);
+      el("endereco-cep").focus();
+      return;
+    }
+    invalidarEndereco();
+    const pedido = geracaoCep, perfil = contexto.perfil;
+    el("buscar-cep").disabled = true;
+    status("cep-status","Buscando seu endereço...");
+    try {
+      const dados = await contexto.consultar("/api/cep",{cep});
+      if (pedido !== geracaoCep || perfil !== contexto.perfil || painel.hidden) return;
+      for (const campo of ["rua","bairro","cidade","uf"]) el("endereco-"+campo).value = dados[campo];
+      el("endereco-numero").value = "";
+      status("cep-status",dados.rua ? "Endereço preenchido. Confira a rua e informe o número, se houver." :
+        "Este CEP identifica uma região. Digite o nome da sua rua antes de localizar.");
+      el(dados.rua ? "endereco-numero" : "endereco-rua").focus();
+    } catch (erro) {
+      if (pedido === geracaoCep && perfil === contexto.perfil && !painel.hidden) status("cep-status",erro.message,true);
+    } finally {
+      el("buscar-cep").disabled = false;
+    }
+  }
+
+  async function localizarEndereco(evento) {
+    evento.preventDefault();
+    invalidarEndereco();
+    const pedido = geracaoEndereco, local = ++geracaoLocal, perfil = contexto.perfil;
+    const dados = Object.fromEntries(["rua","numero","bairro","cidade","uf"].map(c=>[c,el("endereco-"+c).value.trim()]));
+    dados.uf = dados.uf.toUpperCase();
+    el("localizar-endereco").disabled = true;
+    status("endereco-status","Localizando a rua no mapa...");
+    const atual = () => pedido === geracaoEndereco && local === geracaoLocal && perfil === contexto.perfil && !painel.hidden;
+    try {
+      const resposta = await contexto.consultar("/api/localizar_endereco",dados);
+      if (!atual()) return;
+      const itens = resposta.locais.map(ponto=>{
+        const li = document.createElement("li"), info = document.createElement("div");
+        const descricao = document.createElement("strong"), precisao = document.createElement("small");
+        descricao.textContent = ponto.descricao;
+        precisao.textContent = ponto.aproximada ? "Ponto aproximado da rua. O número não foi localizado." : "Número encontrado no mapa.";
+        const mapa = linkMapa({lat:ponto.latitude,lon:ponto.longitude,aproximada:false});
+        mapa.textContent = "Conferir ponto no mapa";
+        info.append(descricao,precisao,mapa);
+        const usar = document.createElement("button");
+        usar.type = "button";
+        usar.textContent = "Usar este endereço";
+        usar.onclick = () => {
+          if (!atual()) return;
+          geracaoLocal += 1;
+          el("origem-municipio").value = "";
+          adotarOrigem({lat:ponto.latitude,lon:ponto.longitude,endereco:true,aproximada:ponto.aproximada});
+          el("endereco-resultados").replaceChildren();
+          status("endereco-status","Endereço confirmado. As distâncias das escolas foram atualizadas.");
+          status("origem-status","Partida: " + ponto.descricao + (ponto.aproximada ? " · Posição aproximada da rua." : ""));
+          el("escolas-status").scrollIntoView({block:"center",behavior:"smooth"});
+        };
+        li.append(info,usar);
+        return li;
+      });
+      el("endereco-resultados").replaceChildren(...itens);
+      status("endereco-status",itens.length ? "3. Confira o ponto no mapa e toque em Usar este endereço." :
+        "Endereço não encontrado. Confira a rua ou use a localização do aparelho.",!itens.length);
+    } catch (erro) {
+      if (atual()) status("endereco-status",erro.message,true);
+    } finally {
+      el("localizar-endereco").disabled = false;
+    }
+  }
 
   function distanciaKm(a,b) {
     const dLat = (b.lat - a.lat) * fator;
@@ -65,6 +152,8 @@ window.redeSaberEscolas = (() => {
 
   function selecionarMunicipio() {
     geracaoLocal += 1;
+    el("endereco-resultados").replaceChildren();
+    status("endereco-status","");
     const seletor = el("origem-municipio");
     const centro = conjuntos.centros[seletor.value];
     if (!centro) {
@@ -72,7 +161,7 @@ window.redeSaberEscolas = (() => {
       status("origem-status","");
       return;
     }
-    adotarOrigem({lat:centro[0],lon:centro[1],codigoMunicipio:seletor.value});
+    adotarOrigem({lat:centro[0],lon:centro[1],codigoMunicipio:seletor.value,aproximada:true});
     status("origem-status","Origem no centro de " + seletor.selectedOptions[0].textContent + ".");
   }
 
@@ -82,6 +171,8 @@ window.redeSaberEscolas = (() => {
       return;
     }
     const pedido = ++geracaoLocal;
+    el("endereco-resultados").replaceChildren();
+    status("endereco-status","");
     const botao = el("usar-localizacao");
     botao.disabled = true;
     status("origem-status","Buscando localização...");
@@ -95,7 +186,7 @@ window.redeSaberEscolas = (() => {
         adotarOrigem({lat:coords.latitude,lon:coords.longitude});
         status("origem-status","Origem definida pela localização do aparelho.");
       }),
-      ()=>concluir(()=>status("origem-status","Localização indisponível. Escolha o município de partida.",true)),
+      ()=>concluir(()=>status("origem-status","Localização indisponível. Digite seu endereço ou escolha o município de partida.",true)),
       {timeout:10000,maximumAge:60000},
     );
   }
@@ -116,7 +207,8 @@ window.redeSaberEscolas = (() => {
     if (!escola) return;
     el("escola-preferida-nome").textContent = escola.nome + " · " + escola.municipio + " (" + escola.uf + ")";
     const km = origem ? distanciaKm(origem,escola) : escolhida.distancia_km;
-    const detalhes = [legendaDistancia(km), escola.aproximada ? "Localização aproximada" : ""].filter(Boolean);
+    const aproximada = origem ? escola.aproximada || origem.aproximada : escolhida.localizacao_aproximada;
+    const detalhes = [legendaDistancia(km), aproximada ? "Localização aproximada" : ""].filter(Boolean);
     el("escola-preferida-distancia").textContent = detalhes.join(" · ");
     el("escola-preferida-link").replaceChildren(linkMapa(escola));
   }
@@ -130,7 +222,7 @@ window.redeSaberEscolas = (() => {
     nome.textContent = escola.nome;
     const detalhes = document.createElement("small");
     const anotacoes = [escola.municipio + " (" + escola.uf + ")", legendaDistancia(km)];
-    if (escola.aproximada) anotacoes.push("Localização aproximada");
+    if (escola.aproximada || origem?.aproximada) anotacoes.push("Localização aproximada");
     if (origem && indice === 0) anotacoes.unshift("Mais próxima desta lista");
     detalhes.textContent = anotacoes.filter(Boolean).join(" · ");
     info.append(nome,detalhes,linkMapa(escola));
@@ -141,7 +233,8 @@ window.redeSaberEscolas = (() => {
     botao.setAttribute("aria-label",(ativo ? "Escola selecionada " : "Escolher ") + escola.nome);
     botao.onclick = () => {
       const valor = {escola_id:escola.id,nome:escola.nome,municipio:escola.municipio,uf:escola.uf,
-        distancia_km:km,localizacao_aproximada:escola.aproximada};
+        distancia_km:km,localizacao_aproximada:escola.aproximada || Boolean(origem?.aproximada),
+        origem_aproximada:Boolean(origem?.aproximada)};
       if (origem?.codigoMunicipio) valor.origem_municipio = origem.codigoMunicipio;
       else if (origem) Object.assign(valor,{latitude:origem.lat,longitude:origem.lon});
       contexto.selecionar(valor);
@@ -273,6 +366,12 @@ window.redeSaberEscolas = (() => {
   async function abrir(novoContexto) {
     const origemMudou = contexto?.perfil !== novoContexto.perfil || contexto?.municipio !== novoContexto.municipio;
     if (origemMudou) {
+      geracaoEndereco += 1;
+      geracaoCep += 1;
+      el("form-endereco").reset();
+      el("endereco-resultados").replaceChildren();
+      status("cep-status","");
+      status("endereco-status","");
       geracaoLocal += 1;
       origem = null;
       el("origem-municipio").value = "";
@@ -316,6 +415,15 @@ window.redeSaberEscolas = (() => {
   }
 
   el("origem-municipio").onchange = selecionarMunicipio;
+  el("buscar-cep").onclick = buscarCep;
+  el("form-endereco").onsubmit = localizarEndereco;
+  el("form-endereco").addEventListener("input",invalidarEndereco);
+  el("endereco-cep").addEventListener("input",evento=>{
+    evento.target.value = evento.target.value.replace(/\D/g,"").slice(0,8).replace(/^(\d{5})(\d)/,"$1-$2");
+  });
+  el("endereco-cep").addEventListener("keydown",evento=>{
+    if (evento.key === "Enter") { evento.preventDefault(); if (!el("buscar-cep").disabled) buscarCep(); }
+  });
   el("usar-localizacao").onclick = localizar;
   for (const id of ["busca-escolas-proximas","incluir-aproximadas"]) {
     el(id).addEventListener(id.startsWith("busca") ? "input" : "change",()=>{ limite = passo; renderizar(); });

@@ -160,7 +160,7 @@ class Plataforma:
         return origem, "centro_municipal"
 
     def preferencia_escola(self, ator, perfil_id, escola_id, distancia_km=None,
-                           origem_municipio=None, latitude=None, longitude=None):
+                           origem_municipio=None, latitude=None, longitude=None, origem_aproximada=False):
         exigir(ator == "idoso", "Somente o idoso pode escolher sua escola.")
         perfil = self.perfil(perfil_id)
         exigir(perfil["consentimento_programa"], "Confirme a participação antes de escolher uma escola.")
@@ -172,7 +172,8 @@ class Plataforma:
         escolha = {"escola_id": escola_id, "nome": e["NO_ENTIDADE"], "municipio": e["NO_MUNICIPIO"],
                    "codigo_municipio": e["CO_MUNICIPIO"],
                    "distancia_km": distancia, "origem_distancia": tipo_origem,
-                   "localizacao_aproximada": e["precisao"] != "exata_osm"}
+                   "origem_aproximada": origem_aproximada or tipo_origem == "centro_municipal",
+                   "localizacao_aproximada": e["precisao"] != "exata_osm" or origem_aproximada or tipo_origem == "centro_municipal"}
         perfil["escola_preferida"] = escolha
         self.auditar(ator, "preferencia_escola", perfil_id, ["escola_preferida"])
         return escolha.copy()

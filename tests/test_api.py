@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
 
 from api.saber60.online import ServidorOnline
 from api.saber60.contas import RepositorioContas, chave_cpf
@@ -59,6 +60,7 @@ class FluxoAPI(unittest.TestCase):
         perfil = {"perfil_id": perfil_id}
         self.requisicao("/api/consultar", perfil, self.login("cras"), 404)
         self.requisicao("/api/consultar", perfil, familiar, 403)
+
         self.requisicao("/api/confirmar", perfil, idoso, 422)
         self.requisicao("/api/confirmar", {**perfil, "aceite": False}, idoso, 422)
         self.requisicao("/api/preferencia_escola", {**perfil, "escola_id": escola_id}, idoso, 403)
@@ -105,6 +107,33 @@ class FluxoAPI(unittest.TestCase):
         self.requisicao("/api/confirmar", {**perfil, "aceite": True}, idoso, 409)
         self.requisicao("/api/reativar", {**perfil, "aceite": True}, idoso)
         self.requisicao("/api/consultar", perfil, familiar, 403)
+
+    def test_busca_endereco_requer_participacao_e_recalcula_distancia(self):
+        dados = {"cep": "66053000"}
+        self.requisicao("/api/cep", dados, status=401)
+        familiar = self.login("familiar")
+        self.requisicao("/api/cep", dados, familiar, 403)
+        entrada = self.requisicao("/api/cadastro_idoso", {
+            "cpf": "000.000.004-34", "senha": "Senha de teste CEP", "nome": "Pessoa Teste CEP",
+            "temas": ["Leitura"], "turnos": ["Tarde"], "municipio": "1501402", "distancia": 10, "aceite": True})
+        token, perfil = entrada["token"], {"perfil_id": entrada["perfil_id"]}
+        with patch.object(self.servidor.localizador, "consultar") as consulta:
+            consulta.return_value = {"localidade": "Belém", "uf": "PA", "logradouro": "Rua de Teste"}
+            endereco = self.requisicao("/api/cep", dados, token)
+            self.assertEqual(endereco["rua"], "Rua de Teste")
+            escola = next(e for e in self.servidor.escolas if e["CO_MUNICIPIO"] == "1501402" and e["precisao"] == "exata_osm")
+            consulta.return_value = [{"lat": float(escola["lat"]) + .01, "lon": float(escola["lon"]),
+                                      "category": "highway", "display_name": "Rua de Teste, Belém, PA",
+                                      "address": {"country_code": "br", "ISO3166-2-lvl4": "BR-PA", "city": "Belém"}}]
+            local = self.requisicao("/api/localizar_endereco", {"rua": endereco["rua"], "cidade": "Belém", "uf": "PA"}, token)["locais"][0]
+            escolha = self.requisicao("/api/preferencia_escola", {**perfil, "escola_id": escola["CO_ENTIDADE"],
+                "latitude": local["latitude"], "longitude": local["longitude"], "origem_aproximada": local["aproximada"]}, token)
+            self.assertTrue(escolha["localizacao_aproximada"])
+            self.assertGreater(escolha["distancia_km"], 1)
+            self.assertLess(escolha["distancia_km"], 2)
+            self.assertNotIn("latitude", escolha)
+            self.requisicao("/api/retirar", perfil, token)
+            self.requisicao("/api/cep", dados, token, 403)
 
     def test_base_publica_contem_450_municipios_com_60_mais(self):
         municipios = self.requisicao("/api/municipios")

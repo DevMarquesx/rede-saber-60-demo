@@ -73,4 +73,9 @@ dd{margin:0}
 .lista-escolas li[data-selecionada="true"] strong{color:var(--musgo)}
 #escolas-status:not(:empty){margin-top:.8rem}
 #escolas-status[data-erro="true"],#origem-status[data-erro="true"]{color:#932d24;font-weight:650}
+#cep-status[data-erro="true"],#endereco-status[data-erro="true"]{color:#932d24;font-weight:650}
+#form-endereco fieldset{min-width:0}
+#endereco-resultados:empty{display:none}
+#endereco-resultados li{grid-template-columns:minmax(0,1fr)}
+#endereco-uf{text-transform:uppercase}
 @media(max-width:36rem){.escola-filtros,.lista-escolas li{grid-template-columns:minmax(0,1fr)}.escola-filtros button,.lista-escolas button{justify-self:start}}

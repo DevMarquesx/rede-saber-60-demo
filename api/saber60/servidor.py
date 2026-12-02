@@ -20,7 +20,7 @@ ACOES = {
                  ("cpf", "temas", "turnos", "municipio", "distancia"), ("experiencia", "vinculo", "aceite")),
     "consultar": ("Consultar perfil", ("familiar", "idoso", "cras"), ("perfil_id",), ()),
     "preferencia_escola": ("Escolher escola", ("idoso",), ("perfil_id", "escola_id"),
-                          ("origem_municipio", "latitude", "longitude", "distancia_km")),
+                          ("origem_municipio", "latitude", "longitude", "distancia_km", "origem_aproximada")),
     "confirmar": ("Confirmar cadastro e vínculo", ("idoso",), ("perfil_id", "aceite"), ()),
     "reativar": ("Reativar participação", ("idoso",), ("perfil_id", "aceite"), ()),
     "revogar_vinculo": ("Revogar vínculo", ("idoso",), ("perfil_id",), ()),
@@ -35,6 +35,7 @@ ACOES = {
     "presenca": ("Registrar presença", ("escola", "coordenacao"), ("encontro", "presente"), ()),
 }
 TIPOS = {
+    "origem_aproximada": {"type": "boolean", "description": "O endereço localizou apenas um ponto aproximado da rua."},
     "nome": {"type": "string", "minLength": 2, "maxLength": 100},
     "senha": {"type": "string", "minLength": 8, "maxLength": 128, "writeOnly": True},
     "distancia": {"type": "number", "minimum": 0, "maximum": 50},

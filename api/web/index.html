@@ -10,8 +10,8 @@
   <link rel="icon" href="/icone-192.png">
   <link rel="stylesheet" href="/tema.css">
   <script src="/web/csv.js" defer></script>
-  <script src="/escolas.js?v=5" defer></script>
-  <script src="/app.js?v=8" defer></script>
+  <script src="/escolas.js?v=6" defer></script>
+  <script src="/app.js?v=9" defer></script>
 </head>
 <body>
   <header>
@@ -86,6 +86,37 @@
           <p id="escola-preferida-distancia"></p>
           <p id="escola-preferida-link"></p>
         </div>
+        <form id="form-endereco">
+          <fieldset>
+            <legend>De onde você vai sair?</legend>
+            <p class="ajuda">1. Digite seu CEP e toque em Buscar CEP. Você também pode preencher o endereço manualmente.</p>
+            <div class="escola-filtros">
+              <div>
+                <label for="endereco-cep">CEP</label>
+                <input id="endereco-cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000">
+              </div>
+              <button id="buscar-cep" type="button" class="secundario">Buscar CEP</button>
+            </div>
+            <p id="cep-status" class="ajuda" role="status" aria-live="polite"></p>
+            <label for="endereco-rua">Rua ou avenida</label>
+            <input id="endereco-rua" autocomplete="address-line1" maxlength="150" minlength="3" required>
+            <label for="endereco-numero">Número (opcional)</label>
+            <input id="endereco-numero" maxlength="15" placeholder="Ex.: 120 ou deixe vazio se não houver">
+            <label for="endereco-bairro">Bairro</label>
+            <input id="endereco-bairro" maxlength="150">
+            <label for="endereco-cidade">Cidade</label>
+            <input id="endereco-cidade" autocomplete="address-level2" maxlength="150" minlength="2" required>
+            <label for="endereco-uf">Estado (sigla)</label>
+            <input id="endereco-uf" autocomplete="address-level1" maxlength="2" pattern="[A-Za-z]{2}" placeholder="Ex.: PA" required>
+            <p class="ajuda">2. Confira o endereço e toque em Localizar endereço.</p>
+            <button id="localizar-endereco" type="submit">Localizar endereço</button>
+            <p class="ajuda">O endereço será consultado no ViaCEP e no OpenStreetMap para localizar seu ponto de partida.</p>
+            <p id="endereco-status" class="ajuda" role="status" aria-live="polite"></p>
+            <ul id="endereco-resultados" class="lista-escolas" aria-label="Endereços encontrados"></ul>
+            <p class="ajuda">Endereços por <a href="https://viacep.com.br/" target="_blank" rel="noopener noreferrer">ViaCEP</a> e <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>.</p>
+          </fieldset>
+        </form>
+        <p class="ajuda">Ou use a localização do aparelho. O município também pode servir como ponto de partida aproximado.</p>
         <div class="escola-filtros">
           <div>
             <label for="origem-municipio">Município de partida</label>

@@ -28,4 +28,8 @@ O banco guarda um identificador derivado do CPF, um hash da senha e o progresso 
 
 ## Validação
 
+Na tela **Escolas próximas**, digite o CEP e toque em **Buscar CEP**. Confira a rua preenchida pelo ViaCEP, informe o número se houver e toque em **Localizar endereço**. Confirme o ponto com **Usar este endereço** para recalcular as distâncias e filtrar o raio do cadastro. É possível corrigir ou preencher o endereço manualmente, inclusive quando o CEP cobre uma região inteira. Se o número não estiver no mapa, a origem e as distâncias ficam identificadas como aproximadas. As distâncias são em linha reta, não trajetos de caminhada.
+
+A API consulta o [ViaCEP](https://viacep.com.br/) e o [Nominatim/OpenStreetMap](https://operations.osmfoundation.org/policies/nominatim/) somente por ação explícita, sem autocompletar. As buscas exigem sessão e participação confirmada. O proxy identifica o aplicativo, limita consultas ao mapa a menos de uma por segundo nesta instância e mantém cache temporário de até 256 respostas por 24 horas. Não há endereço residencial nas contas ou nos logs HTTP, apenas no cache temporário da consulta. A escola salva mantém a distância calculada e a indicação de precisão. Em outra sessão, informe a origem novamente para uma nova busca. `SABER60_GEOCODER_URL` permite trocar o provedor compatível sem atualizar o código. A hospedagem deve continuar com uma instância, ou usar um limitador compartilhado antes de escalar.
+
 Depois de alterar o contrato, as bases ou os arquivos comuns, rode `python -m scripts.publicacao` na raiz. O GitHub Actions verifica as cópias e executa os testes da API e do fluxo no Chrome.

@@ -11,6 +11,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from .contas import BancoIndisponivel, RepositorioContas, chave_cpf, conferir_senha, proteger_senha
+from .localizacao import Localizador
 from .plataforma import ATORES, Plataforma, Regra, cpf_valido, exigir
 from .servidor import ACOES, TIPOS, Requisicao, Servidor, contrato, corpo_schema, validar
 
@@ -60,6 +61,7 @@ class ServidorOnline(Servidor):
         self.contas = contas if contas is not None else RepositorioContas()
         self.segredo_contas = segredo if segredo is not None else token_bytes(32)
         self.tentativas = OrderedDict()
+        self.localizador = Localizador()
         self.credencial_cega = proteger_senha(token_urlsafe(24))
 
     def server_close(self):
@@ -202,7 +204,7 @@ def validar_campos(dados, obrigatorios, opcionais=()):
 
 def contrato_online():
     spec = contrato()
-    spec["info"]["version"] = "1.2.0"
+    spec["info"]["version"] = "1.3.0"
     spec["info"]["description"] = (
         "A pessoa idosa entra com CPF e senha. Os papéis institucionais usam o token do cenário."
     )
@@ -238,6 +240,21 @@ def contrato_online():
         "post": {"summary": "Reiniciar o cenário atual", "security": [{"demo": []}],
                  "responses": {"200": {"description": "Cenário descartado"}, "401": {"description": "Sessão necessária"}}},
     }
+    for rota, titulo, obrigatorios, campos in [
+        ("cep", "Preencher endereço pelo CEP (ViaCEP)", ["cep"], ["cep"]),
+        ("localizar_endereco", "Localizar rua no OpenStreetMap", ["rua", "cidade", "uf"],
+         ["rua", "numero", "bairro", "cidade", "uf"]),
+    ]:
+        spec["paths"]["/api/" + rota] = {"post": {
+            "summary": titulo, "security": [{"demo": []}],
+            "requestBody": corpo_schema({"type": "object", "required": obrigatorios,
+                                         "additionalProperties": False,
+                                         "properties": {c: {"type": "string"} for c in campos}}),
+            "responses": {str(c): {"description": d} for c, d in (
+                (200, "Endereço encontrado"), (401, "Entre na conta"), (403, "Confirme a participação"),
+                (404, "Endereço não encontrado"), (422, "Endereço inválido"),
+                (429, "Aguarde antes de consultar novamente"), (503, "Serviço de localização indisponível"))},
+        }}
     return spec
 
 
@@ -259,6 +276,16 @@ class RequisicaoOnline(Requisicao):
             dados = json.loads(self.rfile.read(tamanho))
             exigir(isinstance(dados, dict), "Envie um objeto JSON.", 400)
             auth = self.headers.get("Authorization", "")
+            if caminho in {"/api/cep", "/api/localizar_endereco"}:
+                with self.server.lock:
+                    _, cenario, papel = self.server.sessao_ativa(auth)
+                    exigir(cenario is not None, "Entre na sua conta para buscar o endereço.", 401)
+                    exigir(papel == "idoso" and any(p["consentimento_programa"] for p in cenario.plataforma.perfis.values()),
+                           "Confirme sua participação antes de buscar o endereço.", 403)
+                # Rede externa fora do lock das contas. Endereço nunca entra nos logs ou no banco.
+                metodo = self.server.localizador.cep if caminho == "/api/cep" else self.server.localizador.endereco
+                self.json(metodo(dados))
+                return
             with self.server.lock:
                 if caminho == "/api/login":
                     papel = dados.get("papel")

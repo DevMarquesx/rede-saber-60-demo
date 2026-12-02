@@ -397,10 +397,11 @@ function campo(nome, spec, obrigatorio, acao) {
 async function salvarEscola(escolha) {
   const perfil = ses.perfil_id;
   if (!perfil || !ses.inscrito) throw new Error("Confirme o cadastro antes de escolher a escola.");
-  const {escola_id,origem_municipio,latitude,longitude} = escolha;
+  const {escola_id,origem_municipio,latitude,longitude,origem_aproximada} = escolha;
   const dados = {perfil_id:perfil,escola_id};
   if (origem_municipio) dados.origem_municipio = origem_municipio;
   if (latitude != null && longitude != null) Object.assign(dados,{latitude,longitude});
+  if (origem_aproximada != null) dados.origem_aproximada = origem_aproximada;
   const salva = await api(rotaEscola,dados);
   if (ses.perfil_id !== perfil) throw new Error("A sessão mudou. Abra o cadastro e escolha a escola novamente.");
   ses.escola = salva;
@@ -457,7 +458,7 @@ function render() {
   if (mapaAberto) {
     $("formulario").replaceChildren();
     window.redeSaberEscolas.abrir({municipios,perfil:ses.perfil_id,municipio:ses.municipio,
-      distanciaMaxima:ses.distanciaMaxima,escolha:ses.escola,selecionar:revisarEscola});
+      distanciaMaxima:ses.distanciaMaxima,escolha:ses.escola,selecionar:revisarEscola,consultar:api});
     return;
   }
   const acao = cadastroProprio ? "cadastro" : caminho.split("/").pop();

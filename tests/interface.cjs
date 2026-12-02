@@ -126,6 +126,30 @@ async function executar() {
   await clicar("#usar-localizacao");
   await esperar("localização",async ()=>(await texto("#origem-status")).includes("localização do aparelho"));
   assert.match(await texto("#escola-mais-proxima"),/Mais próxima/);
+  await set("endereco-cep","123");
+  await clicar("#buscar-cep");
+  assert.match(await texto("#cep-status"),/8 números/);
+  await set("endereco-cep","");
+  await js('document.querySelector("#endereco-cep").focus()');
+  await enviar("Input.insertText",{text:"66053000"});
+  assert.equal(await js('document.querySelector("#endereco-cep").value'),"66053-000");
+  await clicar("#buscar-cep");
+  await esperar("rua preenchida pelo CEP",()=>js('document.querySelector("#endereco-rua").value.includes("Souza Franco")'));
+  assert.equal(await js('document.querySelector("#endereco-cidade").value'),"Belém");
+  await js('document.querySelector("#form-endereco").requestSubmit()');
+  await esperar("endereço encontrado no mapa",()=>js('Boolean(document.querySelector("#endereco-resultados button"))'));
+  assert.match(await texto("#endereco-resultados"),/Ponto aproximado/);
+  // Uma edição invalida o ponto oferecido, evitando confirmar um endereço antigo.
+  await js('document.querySelector("#endereco-rua").dispatchEvent(new Event("input",{bubbles:true}))');
+  assert.equal(await js('document.querySelector("#endereco-resultados").children.length'),0);
+  await js('document.querySelector("#form-endereco").requestSubmit()');
+  await esperar("nova consulta do endereço",()=>js('Boolean(document.querySelector("#endereco-resultados button"))'));
+  await clicar("#endereco-resultados button");
+  assert.match(await texto("#origem-status"),/Partida:.*Souza Franco/);
+  assert.match(await texto("#endereco-status"),/distâncias das escolas foram atualizadas/);
+  assert.equal(await js('document.querySelector("#origem-municipio").value'),"");
+  assert.match(await texto("#escola-mais-proxima"),/Mais próxima/);
+  assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
   await clicar("#lista-escolas-proximas button");
   await esperar("revisão da escola",()=>js('!document.querySelector("#painel-escola-confirmacao").hidden'));
   assert.equal(await texto("#titulo-escola-confirmacao"),"Confirme sua escola");
@@ -197,7 +221,7 @@ async function executar() {
   assert.ok(detalhes.includes("14:30 (Brasília)"));
   assert.ok(detalhes.includes(nome));
   assert.match(detalhes,/Código do encontro[\da-f-]{36}/i);
-  console.log("Cadastro, consentimento, geolocalização, escola, aprovações e confirmação do agendamento verificados em",url);
+  console.log("Cadastro, consentimento, GPS, CEP, endereço, distância, escola, aprovações e agendamento verificados em",url);
 }
 
 executar().catch(erro=>{ console.error(erro); process.exitCode = 1; }).finally(()=>{
