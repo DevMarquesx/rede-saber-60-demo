@@ -277,7 +277,7 @@ window.redeSaberEscolas = (() => {
     mapa.height = Math.round(h*escalaTela);
     const ctx = mapa.getContext("2d");
     ctx.scale(escalaTela,escalaTela);
-    ctx.fillStyle = "#e9f3f1";
+    ctx.fillStyle = "#f2ebf0";
     ctx.fillRect(0,0,w,h);
     const todos = origem ? [...pinos,origem] : pinos;
     const minLat = Math.min(...todos.map(e=>e.lat));
@@ -288,8 +288,8 @@ window.redeSaberEscolas = (() => {
     const fatorLon = Math.max(.1,Math.cos(refLat*fator));
     const zoom = Math.min((w-64)/Math.max(.016,(maxLon-minLon)*fatorLon),(h-64)/Math.max(.016,maxLat-minLat));
     const projetar = e => [w/2+(e.lon-refLon)*zoom*fatorLon,h/2-(e.lat-refLat)*zoom];
-    ctx.fillStyle = "#e5eee3";
-    ctx.strokeStyle = "#91a8a1";
+    ctx.fillStyle = "#f1e0ca";
+    ctx.strokeStyle = "#a38c83";
     ctx.lineWidth = 1;
     for (const feature of conjuntos.malha) {
       if (feature.geometry) desenharPoligonos(ctx,feature.geometry,projetar);
@@ -326,9 +326,9 @@ window.redeSaberEscolas = (() => {
       }
     }
     const proxima = origem ? resultados[0]?.escola : null;
-    for (const e of pinos) ponto(e,e.aproximada ? "#7d6859" : "#407862",5);
-    if (proxima && proxima.id !== escolhidaNoMapa?.id) ponto(proxima,"#246050",10,"1");
-    if (escolhidaNoMapa) ponto(escolhidaNoMapa,"#8a5527",10,"✓");
+    for (const e of pinos) ponto(e,e.aproximada ? "#7d6859" : "#6c4365",5);
+    if (proxima && proxima.id !== escolhidaNoMapa?.id) ponto(proxima,"#573151",10,"1");
+    if (escolhidaNoMapa) ponto(escolhidaNoMapa,"#a54431",10,"✓");
     if (origem) ponto(origem,"#235783",10,"O");
     const legenda = el("mapa-legenda");
     const itens = [];

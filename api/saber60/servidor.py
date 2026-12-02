@@ -60,6 +60,7 @@ TIPOS = {
 PAGINAS = {
     "/": "web/index.html", "/app": "web/index.html", "/app.js": "web/app.js",
     "/tema.css": "web/tema.css", "/manifest.webmanifest": "web/manifest.webmanifest",
+    "/encontros.css": "web/encontros.css", "/leitura-encontros.webp": "web/leitura-encontros.webp",
     "/sw.js": "web/sw.js", "/icone-192.png": "web/icone-192.png", "/icone-512.png": "web/icone-512.png",
     "/observatorio.html": "observatorio.html", "/web/csv.js": "web/csv.js",
     "/escolas.js": "web/escolas.js", "/municipios_posicoes.json": "web/municipios_posicoes.json",

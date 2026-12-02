@@ -3,35 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#15483c">
+  <meta name="theme-color" content="#43263f">
   <meta name="description" content="Protótipo acadêmico da Plataforma de Encontros Rede Saber 60+.">
   <title>Plataforma de Encontros | Rede Saber 60+</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icone-192.png">
   <link rel="stylesheet" href="/tema.css">
+  <link rel="stylesheet" href="/encontros.css?v=1">
   <script src="/web/csv.js" defer></script>
-  <script src="/escolas.js?v=6" defer></script>
+  <script src="/escolas.js?v=7" defer></script>
   <script src="/app.js?v=9" defer></script>
 </head>
-<body>
-  <header>
+<body class="plataforma">
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <header class="topo-encontros">
     <div class="cabecalho">
-      <a class="marca" href="/">Rede Saber 60+</a>
-      <nav><a href="/observatorio.html">Observatório</a> · <a href="/openapi.json">Contrato da API</a></nav>
+      <a class="marca" href="/" aria-label="Rede Saber 60+, início"><span aria-hidden="true" class="marca-selo">60<span>+</span></span><span>Rede Saber</span></a>
+      <nav aria-label="Navegação principal"><a href="/observatorio.html">Observatório <span aria-hidden="true">↗</span></a></nav>
     </div>
   </header>
-  <main>
-    <h1>Plataforma de Encontros</h1>
-    <p class="introducao">Entre na sua conta, crie um cadastro ou selecione seu papel no projeto.</p>
+  <main id="conteudo">
+    <div class="capa-encontros">
+      <div class="capa-texto">
+        <h1>Plataforma de <em>Encontros</em></h1>
+        <p>Compartilhe suas histórias e seus saberes em uma escola perto de você.</p>
+      </div>
+      <img class="capa-foto" src="/leitura-encontros.webp" alt="" width="960" height="640" fetchpriority="high">
+    </div>
     <div class="grade">
       <section class="controles" aria-labelledby="titulo-sessao">
-        <h2 id="titulo-sessao">Acesso</h2>
+        <h2 id="titulo-sessao">Área de acesso</h2>
         <p id="identificacao-idoso" tabindex="-1" hidden></p>
         <div class="atalhos-acesso">
           <button class="secundario" id="abrir-entrada" type="button">Entrar com CPF e senha</button>
           <button class="secundario" id="abrir-cadastro-idoso" type="button">Criar meu cadastro</button>
         </div>
-        <label for="papel">Papel</label>
+        <label for="papel">Acessar por papel</label>
         <select id="papel" disabled></select>
         <div id="acesso-status" role="status" aria-live="polite"></div>
         <button id="tentar" class="secundario" type="button" hidden>Tentar novamente</button>
@@ -52,8 +59,10 @@
           <input id="entrada-senha" name="senha" type="password" autocomplete="current-password" maxlength="128" required>
           <label class="check"><input type="checkbox" id="mostrar-senha"> Mostrar senha</label>
           <p id="erro-entrada" role="alert"></p>
-          <button id="enviar-entrada" type="submit">Entrar</button>
-          <button class="secundario" id="entrada-cadastro" type="button">Criar cadastro</button>
+          <div class="botoes-entrada">
+            <button id="enviar-entrada" type="submit">Entrar</button>
+            <button class="secundario" id="entrada-cadastro" type="button">Criar cadastro</button>
+          </div>
         </form>
       </section>
       <section class="painel" id="painel-operacao" aria-labelledby="titulo-operacao" hidden>
@@ -143,5 +152,9 @@
       </section>
     </div>
   </main>
+  <footer class="rodape-encontros">
+    <span>Rede Saber 60+</span>
+    <a href="/openapi.json">Documentação da API</a>
+  </footer>
 </body>
 </html>
